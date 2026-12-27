@@ -104,8 +104,8 @@ def installLocalMod = tasks.register('installLocalMod') {
             throw new GradleException("Game mods directory does not exist: ${mods}")
         }
 
-        def destination = new File(mods, 'tavern-juice-provenance.jar')
-        def staged = java.nio.file.Files.createTempFile(mods.toPath(), '.tavern-juice-provenance-', '.tmp')
+        def destination = new File(mods, 'rosen-tavern-food-safety.jar')
+        def staged = java.nio.file.Files.createTempFile(mods.toPath(), '.rosen-tavern-food-safety-', '.tmp')
         try {
             java.nio.file.Files.copy(modJar.get().archiveFile.get().asFile.toPath(), staged,
                     java.nio.file.StandardCopyOption.REPLACE_EXISTING)
@@ -116,7 +116,8 @@ def installLocalMod = tasks.register('installLocalMod') {
         }
 
         mods.eachFile(groovy.io.FileType.FILES) { candidate ->
-            if (candidate.name ==~ /tavern-juice-provenance-[0-9]+[.][0-9]+[.][0-9]+[.]jar/) {
+            if (candidate.name == 'tavern-juice-provenance.jar'
+                    || candidate.name ==~ /(?:tavern-juice-provenance|rosen-tavern-food-safety)-[0-9]+[.][0-9]+[.][0-9]+[.]jar/) {
                 java.nio.file.Files.delete(candidate.toPath())
             }
         }
