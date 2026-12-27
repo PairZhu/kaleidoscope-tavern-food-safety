@@ -9,11 +9,11 @@ import java.util.UUID;
 
 public record Shares(List<Maker> makers) {
     public static final int SCALE = 1_000_000;
-    public static final int MAX_MAKERS = 16;
+    public static final int MAX_STORED_MAKERS = 128;
 
     public Shares {
         makers = makers.stream().sorted(Comparator.comparing(Maker::key)).toList();
-        if (makers.isEmpty() || makers.size() > MAX_MAKERS
+        if (makers.isEmpty() || makers.size() > MAX_STORED_MAKERS
                 || makers.stream().map(Maker::key).distinct().count() != makers.size()
                 || makers.stream().mapToLong(Maker::parts).sum() > SCALE) {
             throw new IllegalArgumentException("Invalid maker shares");
@@ -52,11 +52,13 @@ public record Shares(List<Maker> makers) {
 
     // Missing shares represent unsigned juice. Use the total liquid volume as
     // the denominator even when one of the batches has no signed makers.
-    public static Shares combine(Shares first, int firstAmount, Shares second, int secondAmount) {
-        if (firstAmount == 0) return secondAmount == 0 ? null : second;
-        if (secondAmount == 0) return first;
+    public static Shares combine(Shares first, int firstAmount, Shares second, int secondAmount, int maxMakers) {
+        if (firstAmount == 0) first = null;
+        if (secondAmount == 0) second = null;
         if (first == null && second == null) return null;
-        if (first != null && first.equals(second)) return first;
+        if (firstAmount == 0 && second.makers.size() <= maxMakers) return second;
+        if (secondAmount == 0 && first.makers.size() <= maxMakers) return first;
+        if (first != null && first.equals(second) && first.makers.size() <= maxMakers) return first;
 
         Map<String, Weight> weights = new HashMap<>();
         add(weights, first, firstAmount);
@@ -66,7 +68,7 @@ public record Shares(List<Maker> makers) {
         long volume = (long) firstAmount + secondAmount;
         int signedParts = (int) ((signedWeight + volume / 2) / volume);
         retained.sort(Comparator.comparingLong(Weight::weight).reversed().thenComparing(weight -> weight.maker.key()));
-        retained = retained.subList(0, Math.min(retained.size(), MAX_MAKERS));
+        retained = retained.subList(0, Math.min(retained.size(), maxMakers));
         long retainedWeight = retained.stream().mapToLong(Weight::weight).sum();
         List<Allocation> allocations = new ArrayList<>();
         int remaining = signedParts;

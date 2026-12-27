@@ -10,7 +10,9 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -42,7 +44,8 @@ public final class TavernJuice {
             () -> DataComponentType.<Shares>builder().persistent(JuiceData.CODEC)
                     .networkSynchronized(ByteBufCodecs.fromCodec(JuiceData.CODEC)).build());
 
-    public TavernJuice(IEventBus modBus) {
+    public TavernJuice(IEventBus modBus, ModContainer container) {
+        container.registerConfig(ModConfig.Type.COMMON, FoodSafetyConfig.SPEC, FoodSafetyConfig.FILE_NAME);
         ITEMS.registerSimpleBlockItem("juice_mixer", MIXER);
         ITEMS.registerSimpleBlockItem("juice_filter", FILTER);
         BLOCKS.register(modBus);

@@ -3,6 +3,7 @@ package dev.tavernjuice.mixin;
 import com.github.ysbbbbbb.kaleidoscopetavern.blockentity.brew.PressingTubBlockEntity;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import dev.tavernjuice.FoodSafetyConfig;
 import dev.tavernjuice.JuiceData;
 import dev.tavernjuice.Shares;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -52,7 +53,8 @@ abstract class PressingTubMixin {
         if (accepted > 0 && action.execute()) {
             FluidStack addition = incoming.copyWithAmount(accepted);
             LivingEntity presser = tavernJuice$presser;
-            if (presser != null && presser.getItemBySlot(EquipmentSlot.FEET).isEmpty()) {
+            if (presser != null && (FoodSafetyConfig.RECORD_WITH_BOOTS.get()
+                    || presser.getItemBySlot(EquipmentSlot.FEET).isEmpty())) {
                 addition.set(JuiceData.component(), tavernJuice$maker(presser));
             }
             tank.setFluid(JuiceData.mix(tank.getFluid(), addition));

@@ -83,7 +83,7 @@ public final class JuiceGameTests {
         test.assertTrue(input.getFluidInTank(0).isEmpty() && input.getFluidInTank(1).isEmpty(), "inputs not consumed");
         FluidStack merged = output.getFluidInTank(0);
         test.assertValueEqual(merged.getAmount(), 2000, "merged volume");
-        test.assertValueEqual(JuiceData.makers(merged), Shares.combine(FIRST, 1000, SECOND, 1000), "merged provenance");
+        test.assertValueEqual(JuiceData.makers(merged), Shares.combine(FIRST, 1000, SECOND, 1000, 16), "merged provenance");
 
         input.fill(juice(1000, FIRST), EXECUTE);
         input.fill(juice(1000, SECOND), EXECUTE);
@@ -224,7 +224,7 @@ public final class JuiceGameTests {
         test.setBlock(plainPos, ModBlocks.BARREL.get());
         BarrelBlockEntity signed = test.getBlockEntity(signedPos);
         BarrelBlockEntity plain = test.getBlockEntity(plainPos);
-        var half = Shares.combine(FIRST, 1000, SECOND, 1000);
+        var half = Shares.combine(FIRST, 1000, SECOND, 1000, 16);
         for (int i = 0; i < 2; i++) {
             test.assertValueEqual(signed.getFluid().fill(juice(2000, half), EXECUTE), 2000, "brew batch fill");
         }
@@ -307,7 +307,7 @@ public final class JuiceGameTests {
         test.setBlock(right, ModBlocks.PRESSING_TUB.get());
         PressingTubBlockEntity leftTub = test.getBlockEntity(left);
         PressingTubBlockEntity rightTub = test.getBlockEntity(right);
-        var half = Shares.combine(FIRST, 1000, SECOND, 1000);
+        var half = Shares.combine(FIRST, 1000, SECOND, 1000, 16);
         var result = test.getLevel().getCapability(Capabilities.FluidHandler.BLOCK,
                 test.absolutePos(mixer), Direction.NORTH);
         BlockPos barrelPos = mixer.north(2);

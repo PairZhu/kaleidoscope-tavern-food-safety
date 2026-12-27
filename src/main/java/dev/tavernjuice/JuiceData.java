@@ -50,7 +50,7 @@ public final class JuiceData {
         return Component.translatableWithFallback(type.toLanguageKey("entity"), type.toString());
     }
 
-    public static final Codec<Shares> CODEC = MAKER_CODEC.listOf(1, Shares.MAX_MAKERS)
+    public static final Codec<Shares> CODEC = MAKER_CODEC.listOf(1, Shares.MAX_STORED_MAKERS)
             .comapFlatMap(JuiceData::decode, Shares::makers);
 
     private static final Set<String> GRAPE_JUICES = Set.of(
@@ -92,11 +92,11 @@ public final class JuiceData {
     }
 
     public static FluidStack mix(FluidStack first, FluidStack second) {
-        if (first.isEmpty()) return second.copy();
-        if (second.isEmpty()) return first.copy();
-        FluidStack result = unsignedCopy(first);
+        FluidStack result = unsignedCopy(first.isEmpty() ? second : first);
+        if (result.isEmpty()) return result;
         result.setAmount(first.getAmount() + second.getAmount());
-        Shares shares = Shares.combine(makers(first), first.getAmount(), makers(second), second.getAmount());
+        Shares shares = Shares.combine(makers(first), first.getAmount(), makers(second), second.getAmount(),
+                FoodSafetyConfig.MAX_MAKERS.get());
         if (shares != null) result.set(component(), shares);
         return result;
     }

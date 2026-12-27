@@ -1,5 +1,6 @@
 package dev.tavernjuice.block;
 
+import dev.tavernjuice.FoodSafetyConfig;
 import dev.tavernjuice.JuiceData;
 import dev.tavernjuice.TavernJuice;
 import net.minecraft.core.BlockPos;
@@ -17,7 +18,6 @@ import java.util.List;
 
 public final class FluidMachineBlockEntity extends BlockEntity {
     private static final int BUCKET = 1000;
-    private static final int MIX_UNIT = 250;
     private final boolean mixer;
     private final List<FluidTank> inputs;
     private final FluidTank output;
@@ -54,10 +54,11 @@ public final class FluidMachineBlockEntity extends BlockEntity {
         if (mixer) {
             FluidTank second = inputs.get(1);
             int available = Math.min(first.getFluidAmount(), second.getFluidAmount());
-            int units = Math.min(available / MIX_UNIT, output.getSpace() / (2 * MIX_UNIT));
+            int mixUnit = FoodSafetyConfig.MIX_UNIT.get();
+            int units = Math.min(available / mixUnit, output.getSpace() / (2 * mixUnit));
             if (units == 0 || !JuiceData.canMix(first.getFluid(), second.getFluid())) return;
 
-            int amount = units * MIX_UNIT;
+            int amount = units * mixUnit;
             FluidStack merged = JuiceData.mix(first.getFluid().copyWithAmount(amount),
                     second.getFluid().copyWithAmount(amount));
             if (output.fill(merged, IFluidHandler.FluidAction.SIMULATE) != merged.getAmount()) return;
