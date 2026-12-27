@@ -1,0 +1,75 @@
+# 食品安全 KubeJS 接口
+
+[English](kubejs.md) · 简体中文 · [主文档](../README.zh-CN.md)
+
+在运行游戏逻辑的一端安装 KubeJS。开发使用 KubeJS 2101.7.2-build.368 和 Rhino 2101.2.7-build.85。把规则放在 `kubejs/server_scripts/food_safety.js`，在脚本顶层调用 `FoodSafety`。重载服务端脚本时会清除并重新注册规则。
+
+## 机器配方
+
+| 方法 | 参数和行为 |
+| --- | --- |
+| `FoodSafety.mixer(left, leftMb, right, rightMb, output, outputMb)` | 两种原料可以交换输入罐。每侧用量为 1–1,000 mB，产物为 1–2,000 mB。 |
+| `FoodSafety.filter(input, inputMb, output, outputMb)` | 使用一种原料，原料和产物的用量各为 1–1,000 mB。 |
+
+流体参数填写注册 ID。第一条匹配的脚本配方优先于内置工艺。匹配后，如果原料不足或完整产物放不下，机器会等待。混合器按实际消耗液量加权合并制作者份额，过滤器清除制作者组件。自定义产物从配方使用的第一个输入罐复制其它流体组件。
+
+```js
+FoodSafety.mixer('kaleidoscope_tavern:grape_juice', 250,
+  'kaleidoscope_tavern:green_grape_juice', 250,
+  'kaleidoscope_tavern:grape_juice', 500)
+
+FoodSafety.filter('kaleidoscope_tavern:grape_juice', 250,
+  'kaleidoscope_tavern:grape_juice', 250)
+```
+
+## 修改产物
+
+注册 `FoodSafety.onMix(callback)` 或 `FoodSafety.onFilter(callback)`，可同时处理内置工艺和脚本配方的产物。回调会收到机器即将处理的这一批原料和预定产物。
+
+| 批次接口 | 行为 |
+| --- | --- |
+| `getFirstFluidId()`、`getSecondFluidId()` | 读取原料流体的注册 ID。过滤器的第二种原料为空。 |
+| `getFirst()`、`getSecond()`、`getOutput()` | 返回两种原料及当前产物的流体堆副本。 |
+| `setOutput(id, amount)` | 更换流体及数量，保留当前产物组件。 |
+| `setOutput(stack)` | 用给定流体堆的副本替换完整产物。 |
+| `cancel()` | 清空当前产物。最终产物为空时，机器保留原料。 |
+
+最终产物放不下，或回调抛出异常时，机器保留原料。
+
+```js
+FoodSafety.onMix(batch => {
+  const ids = [batch.getFirstFluidId(), batch.getSecondFluidId()]
+  if (ids.includes('kaleidoscope_tavern:grape_juice') &&
+      ids.includes('kaleidoscope_tavern:green_grape_juice')) {
+    batch.setOutput('kaleidoscope_tavern:grape_juice', 400)
+  }
+})
+```
+
+## 饮用效果
+
+生物喝完受支持的森罗酒馆饮品后会触发 `FoodSafety.onDrink(callback)`，本附属模组的瓶装葡萄汁也包括在内。份额用百万分之一为单位。未署名饮品的各实体类型份额都是零。旧存档中只记录 UUID 的条目仍在完整名单里，按实体类型查询时无法统计这些条目。
+
+| 饮品接口 | 行为 |
+| --- | --- |
+| `getItem()`、`getItemId()` | 返回饮用前的物品副本及其注册 ID。 |
+| `parts(entityId)`、`getEntityParts()` | 查询指定实体类型的份额，或返回按已知实体类型汇总的份额映射。 |
+| `getMakers()` | 返回完整名单。每个条目提供 `id()`、`entityType()`、`name()`、`parts()`。按个人记录的条目保存 UUID 和名字。 |
+| `getTotalParts()`、`getUnsignedParts()` | 返回总份额和未署名份额。 |
+| `effect(id, ticks, amplifier)` | 给饮用者施加状态效果。时长单位是刻，20 刻为 1 秒。强度参数 0 代表 I 级。 |
+
+以下示例在村民份额至少为 25% 时，让果汁提供速度、葡萄酒提供再生。
+
+```js
+FoodSafety.onDrink(drink => {
+  if (drink.parts('minecraft:villager') < 250000) return
+
+  const id = drink.getItemId()
+  if (id === 'kaleidoscope_tavern:grape_bucket' ||
+      id === 'tavern_juice_provenance:grape_juice_bottle') {
+    drink.effect('minecraft:speed', 200, 0)
+  } else if (id === 'kaleidoscope_tavern:wine') {
+    drink.effect('minecraft:regeneration', 100, 0)
+  }
+})
+```

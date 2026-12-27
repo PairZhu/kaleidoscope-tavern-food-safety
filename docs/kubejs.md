@@ -1,0 +1,75 @@
+# Food Safety KubeJS API
+
+English · [简体中文](kubejs.zh-CN.md) · [README](../README.md)
+
+Install KubeJS on the server that runs the game logic. The integration was developed against KubeJS 2101.7.2-build.368 and Rhino 2101.2.7-build.85. Put your rules in `kubejs/server_scripts/food_safety.js` and call `FoodSafety` at the top level. Reloading server scripts clears and re-registers the rules.
+
+## Machine recipes
+
+| Method | Arguments and behavior |
+| --- | --- |
+| `FoodSafety.mixer(left, leftMb, right, rightMb, output, outputMb)` | Uses two fluids in either tank order. Each input must be 1–1,000 mB, and the output must be 1–2,000 mB. |
+| `FoodSafety.filter(input, inputMb, output, outputMb)` | Uses one fluid. Input and output must each be 1–1,000 mB. |
+
+Fluid arguments are registry IDs. The first matching script recipe takes precedence over built-in processing. A matching recipe waits if fluid volumes are too low or the full output cannot fit. Mixers weight maker shares by the volumes consumed, and filters remove the maker component. Custom products copy other fluid components from the first occupied input tank used by the recipe.
+
+```js
+FoodSafety.mixer('kaleidoscope_tavern:grape_juice', 250,
+  'kaleidoscope_tavern:green_grape_juice', 250,
+  'kaleidoscope_tavern:grape_juice', 500)
+
+FoodSafety.filter('kaleidoscope_tavern:grape_juice', 250,
+  'kaleidoscope_tavern:grape_juice', 250)
+```
+
+## Changing the output
+
+Register `FoodSafety.onMix(callback)` or `FoodSafety.onFilter(callback)` to handle both default processing and script recipes. Each callback receives the batch the machine is about to process.
+
+| Batch member | Behavior |
+| --- | --- |
+| `getFirstFluidId()`, `getSecondFluidId()` | Input fluid registry IDs. A filter has an empty second input. |
+| `getFirst()`, `getSecond()`, `getOutput()` | Copies of the two consumed fluid stacks and the proposed product. |
+| `setOutput(id, amount)` | Changes the fluid and amount while preserving the product's components. |
+| `setOutput(stack)` | Uses a copy of the supplied fluid stack as the complete product. |
+| `cancel()` | Sets the current product to empty. If the final product is empty, the machine keeps the inputs. |
+
+If the final product cannot fit, or a callback throws an error, the machine keeps the inputs.
+
+```js
+FoodSafety.onMix(batch => {
+  const ids = [batch.getFirstFluidId(), batch.getSecondFluidId()]
+  if (ids.includes('kaleidoscope_tavern:grape_juice') &&
+      ids.includes('kaleidoscope_tavern:green_grape_juice')) {
+    batch.setOutput('kaleidoscope_tavern:grape_juice', 400)
+  }
+})
+```
+
+## Effects after drinking
+
+`FoodSafety.onDrink(callback)` runs after a living entity finishes a supported Tavern drink, including the add-on's bottled grape juices. Read shares as integers out of `1_000_000`. An unsigned drink has zero share for every entity type. Older UUID-only entries are still included in the full maker list and have no entity type to query.
+
+| Drink member | Behavior |
+| --- | --- |
+| `getItem()`, `getItemId()` | A copy of the consumed item and its registry ID. |
+| `parts(entityId)`, `getEntityParts()` | The share of one entity type, or a map of shares grouped by known entity types. |
+| `getMakers()` | Complete list of maker entries, with `id()`, `entityType()`, `name()`, and `parts()`. UUID and name are present for individual makers. |
+| `getTotalParts()`, `getUnsignedParts()` | Total possible shares and the share that has no maker record. |
+| `effect(id, ticks, amplifier)` | Applies a status effect to the drinker. Duration is in ticks, with 20 ticks per second. Amplifier 0 means level I. |
+
+The following gives speed for grape juice and regeneration for wine when at least 25% of the drink came from villagers.
+
+```js
+FoodSafety.onDrink(drink => {
+  if (drink.parts('minecraft:villager') < 250000) return
+
+  const id = drink.getItemId()
+  if (id === 'kaleidoscope_tavern:grape_bucket' ||
+      id === 'tavern_juice_provenance:grape_juice_bottle') {
+    drink.effect('minecraft:speed', 200, 0)
+  } else if (id === 'kaleidoscope_tavern:wine') {
+    drink.effect('minecraft:regeneration', 100, 0)
+  }
+})
+```
