@@ -30,6 +30,9 @@ public final class MakerListRecipe extends CustomRecipe {
     private static final ResourceLocation CLIPBOARD_CONTENT =
             ResourceLocation.fromNamespaceAndPath("create", "clipboard_content");
     private static final String TITLE = "item.tavern_juice_provenance.maker_list";
+    // Match Create's Schematicannon material checklist page sizes.
+    private static final int BOOK_MAKERS_PER_PAGE = 5;
+    private static final int CLIPBOARD_MAKERS_PER_PAGE = 7;
 
     public MakerListRecipe(CraftingBookCategory category) {
         super(category);
@@ -117,8 +120,13 @@ public final class MakerListRecipe extends CustomRecipe {
 
     private static ItemStack writeBook(List<Component> lines) {
         List<Filterable<Component>> pages = new ArrayList<>();
-        for (Component line : lines) {
-            pages.add(Filterable.passThrough(Component.translatable(TITLE).append("\n\n").append(line)));
+        for (int start = 0; start < lines.size(); start += BOOK_MAKERS_PER_PAGE) {
+            int end = Math.min(start + BOOK_MAKERS_PER_PAGE, lines.size());
+            var page = lines.get(start).copy();
+            for (Component line : lines.subList(start + 1, end)) {
+                page.append("\n").append(line);
+            }
+            pages.add(Filterable.passThrough(page));
         }
         ItemStack result = new ItemStack(Items.WRITTEN_BOOK);
         result.set(DataComponents.ITEM_NAME, Component.translatable(TITLE));
@@ -132,16 +140,19 @@ public final class MakerListRecipe extends CustomRecipe {
         if (type == null) return false;
         var ops = registries.createSerializationContext(JsonOps.INSTANCE);
         JsonArray pages = new JsonArray();
-        for (Component line : lines) {
-            var encoded = ComponentSerialization.CODEC.encodeStart(ops, line).result();
-            if (encoded.isEmpty()) return false;
-            JsonObject entry = new JsonObject();
-            entry.addProperty("checked", false);
-            entry.add("text", encoded.get());
-            entry.add("icon", new JsonObject());
-            entry.addProperty("item_amount", 0);
+        for (int start = 0; start < lines.size(); start += CLIPBOARD_MAKERS_PER_PAGE) {
+            int end = Math.min(start + CLIPBOARD_MAKERS_PER_PAGE, lines.size());
             JsonArray page = new JsonArray();
-            page.add(entry);
+            for (Component line : lines.subList(start, end)) {
+                var encoded = ComponentSerialization.CODEC.encodeStart(ops, line).result();
+                if (encoded.isEmpty()) return false;
+                JsonObject entry = new JsonObject();
+                entry.addProperty("checked", false);
+                entry.add("text", encoded.get());
+                entry.add("icon", new JsonObject());
+                entry.addProperty("item_amount", 0);
+                page.add(entry);
+            }
             pages.add(page);
         }
         JsonObject content = new JsonObject();

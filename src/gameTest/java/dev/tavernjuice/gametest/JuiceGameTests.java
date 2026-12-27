@@ -413,9 +413,14 @@ public final class JuiceGameTests {
         var registries = level.registryAccess();
         var shares = new Shares(List.of(
                 new Shares.Maker(new UUID(0, 1), "Alice", 100_000),
-                new Shares.Maker(new UUID(0, 2), "Bob", 400_000),
+                new Shares.Maker(new UUID(0, 2), "Bob", 390_000),
                 new Shares.Maker(new UUID(0, 3), "Carol", 200_000),
-                new Shares.Maker(new UUID(0, 4), "Diana", 300_000)));
+                new Shares.Maker(new UUID(0, 4), "Diana", 150_000),
+                new Shares.Maker(new UUID(0, 5), "Eve", 75_000),
+                new Shares.Maker(new UUID(0, 6), "Frank", 50_000),
+                new Shares.Maker(new UUID(0, 7), "Grace", 25_000),
+                new Shares.Maker(new UUID(0, 8), "Helen", 10_000)));
+        var expectedLines = JuiceData.sortedMakers(shares).map(maker -> JuiceData.makerLine(maker).getString()).toList();
         var wine = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("kaleidoscope_tavern", "wine"));
         for (var item : List.of(ModItems.GRAPE_BUCKET.get(), wine)) {
             var drink = new ItemStack(item, 2);
@@ -428,9 +433,11 @@ public final class JuiceGameTests {
             var result = recipe.assemble(input, registries);
             test.assertTrue(result.is(Items.WRITTEN_BOOK), "crafting creates a readable book");
             var pages = result.get(DataComponents.WRITTEN_BOOK_CONTENT).getPages(false);
-            test.assertValueEqual(pages.size(), 4, "complete list in book");
-            test.assertTrue(pages.getFirst().getString().contains("Bob")
-                    && pages.getLast().getString().contains("Alice"), "highest shares first");
+            test.assertValueEqual(pages.size(), 2, "book has two pages");
+            test.assertValueEqual(pages.getFirst().getString().lines().toList(), expectedLines.subList(0, 5),
+                    "first book page has five makers in share order");
+            test.assertValueEqual(pages.getLast().getString().lines().toList(), expectedLines.subList(5, 8),
+                    "last book page has the remaining makers");
             test.assertTrue(ItemStack.matches(recipe.getRemainingItems(input).getFirst(), drink.copyWithCount(1)),
                     "returns full original container");
             var penInput = CraftingInput.of(2, 1, List.of(new ItemStack(Items.WRITABLE_BOOK), drink));
@@ -444,10 +451,12 @@ public final class JuiceGameTests {
                 test.assertTrue(recipe.matches(clipInput, level), "clipboard matches");
                 var written = recipe.assemble(clipInput, registries);
                 test.assertTrue(written.is(clipboard), "clipboard is written with Create's codec");
-                var encoded = written.save(registries).toString();
-                for (String name : List.of("Alice", "Bob", "Carol", "Diana")) {
-                    test.assertTrue(encoded.contains(name), "clipboard contains " + name);
-                }
+                var encoded = (net.minecraft.nbt.CompoundTag) written.save(registries);
+                var clipPages = encoded.getCompound("components")
+                        .getCompound("create:clipboard_content").getList("pages", net.minecraft.nbt.Tag.TAG_LIST);
+                test.assertValueEqual(clipPages.size(), 2, "clipboard paginates after seven makers");
+                test.assertValueEqual(clipPages.getList(0).size(), 7, "clipboard has seven rows on the first page");
+                test.assertValueEqual(clipPages.getList(1).size(), 1, "clipboard has one row on the last page");
                 test.assertTrue(ItemStack.matches(recipe.getRemainingItems(clipInput).get(1), drink.copyWithCount(1)),
                         "clipboard returns full original container");
                 test.assertFalse(recipe.matches(CraftingInput.of(2, 1, List.of(written, drink)), level),

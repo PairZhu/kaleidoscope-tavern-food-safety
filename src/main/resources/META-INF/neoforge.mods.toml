@@ -4,7 +4,7 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="tavern_juice_provenance"
-version="0.1.8"
+version="0.1.10"
 displayName="森罗酒馆：食品安全 / Kaleidoscope Tavern: Food Safety"
 description="Tracks who pressed grape juice and adds dedicated fluid blending and filtering."
 
