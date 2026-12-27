@@ -40,3 +40,44 @@
 发布 JAR 位于 `build/libs`。测试服保存在 `run-gametest`，默认开发客户端保存在 `run`。可选的 `createTestJars` 参数用于验证机械动力双支路。未传入该参数时会跳过这项管道联调。
 
 如需构建后自动安装，在项目根目录创建 `local.properties`，填写 `gameModsDir=D:/path/to/instance/mods`。配置后运行 `.\gradlew.bat build` 即可从该目录读取 Tavern 依赖，并在构建检查通过后覆盖 `mods/kaleidoscope-tavern-food-safety.jar`。新 JAR 安装成功后会清理本附属模组的旧文件名和带版本号的副本。
+
+## KubeJS 兼容
+
+运行时可选 KubeJS。开发构建默认从配置的游戏模组目录读取 KubeJS 2101.7.2-build.368 和 Rhino 2101.2.7-build.85，也可传入 `-PkubejsJar=<路径>` 和 `-PrhinoJar=<路径>`。
+
+将规则放在 `kubejs/server_scripts/food_safety.js`，在脚本顶层调用 `FoodSafety`。重载服务器脚本时会重新注册规则。
+
+```js
+// 输入和输出数量单位为 mB。交换两个输入槽也能匹配。
+FoodSafety.mixer('kaleidoscope_tavern:grape_juice', 250,
+  'kaleidoscope_tavern:green_grape_juice', 250,
+  'kaleidoscope_tavern:grape_juice', 500)
+
+// 过滤器可为特定流体配置产量。
+FoodSafety.filter('kaleidoscope_tavern:grape_juice', 250,
+  'kaleidoscope_tavern:grape_juice', 250)
+
+// 默认工艺和自定义配方的产物都会经过对应回调。
+FoodSafety.onMix(batch => {
+  if (batch.firstFluidId === 'kaleidoscope_tavern:grape_juice' &&
+      batch.secondFluidId === 'kaleidoscope_tavern:green_grape_juice') {
+    batch.setOutput('kaleidoscope_tavern:grape_juice', 400)
+  }
+})
+
+// 至少有 25% 来自村民时，果汁给速度，酿好的酒给再生。
+FoodSafety.onDrink(drink => {
+  if (drink.parts('minecraft:villager') < 250000) return
+  if (drink.itemId === 'kaleidoscope_tavern:grape_bucket') {
+    drink.effect('minecraft:speed', 200, 0)
+  }
+  if (drink.itemId === 'kaleidoscope_tavern:wine') {
+    drink.effect('minecraft:regeneration', 100, 0)
+  }
+})
+```
+
+- 每种输入组合优先使用第一条匹配的脚本配方。原料不足或产物放不下时等待。自定义混合配方按消耗液量合并制作者，过滤配方默认清除署名。配方产物从第一种配方原料复制其他流体组件。
+- `onMix` 与 `onFilter` 提供 `getFirst()`、`getSecond()`、`getOutput()` 返回流体堆副本。用 `setOutput(id, amount)` 更换流体和数量并保留产物组件，或用 `setOutput(stack)` 替换完整产物。 `cancel()` 清空当前产物，最终无产物时不扣原料。过滤器没有第二种原料。
+- `onDrink` 在森罗酒馆的桶装果汁、瓶装饮品或鸡尾酒喝完后触发。 `parts(entityId)` 读取该生物种类的份额，`getEntityParts()` 返回所有已知类型的份额，`getMakers()` 提供含 UUID 的完整名单。总量 `getTotalParts()` 为 1000000，`getUnsignedParts()` 可读未署名的份额。旧存档中只保存 UUID 的制作者仍在完整名单里，少了可供按类型查询的信息。
+- `effect(id, ticks, amplifier)` 为饮用者添加效果。20 刻为 1 秒，等级参数从 0 开始。

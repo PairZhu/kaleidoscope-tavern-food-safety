@@ -1,0 +1,196 @@
+package dev.tavernjuice.compat;
+
+import com.github.ysbbbbbb.kaleidoscopetavern.item.CocktailBlockItem;
+import com.github.ysbbbbbb.kaleidoscopetavern.item.DrinkBlockItem;
+import com.github.ysbbbbbb.kaleidoscopetavern.item.JuiceBucketItem;
+import com.mojang.logging.LogUtils;
+import dev.tavernjuice.FoodSafetyConfig;
+import dev.tavernjuice.JuiceData;
+import dev.tavernjuice.Shares;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
+import net.neoforged.neoforge.fluids.FluidStack;
+
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+public final class FoodSafetyScripts {
+    public static final FoodSafetyScripts API = new FoodSafetyScripts();
+
+    private final List<Recipe> recipes = new CopyOnWriteArrayList<>();
+    private final List<Consumer<Batch>> mixerCallbacks = new CopyOnWriteArrayList<>();
+    private final List<Consumer<Batch>> filterCallbacks = new CopyOnWriteArrayList<>();
+    private final List<Consumer<Drink>> drinkCallbacks = new CopyOnWriteArrayList<>();
+
+    private FoodSafetyScripts() {}
+
+    void clear() {
+        recipes.clear();
+        mixerCallbacks.clear();
+        filterCallbacks.clear();
+        drinkCallbacks.clear();
+    }
+
+    public void mixer(String left, int leftMb, String right, int rightMb, String output, int outputMb) {
+        recipes.add(new Recipe(fluid(left), volume(leftMb, 1000), fluid(right), volume(rightMb, 1000),
+                fluid(output), volume(outputMb, 2000)));
+    }
+
+    public void filter(String input, int inputMb, String output, int outputMb) {
+        recipes.add(new Recipe(fluid(input), volume(inputMb, 1000), null, 0, fluid(output), volume(outputMb, 1000)));
+    }
+
+    public void onMix(Consumer<Batch> callback) { mixerCallbacks.add(callback); }
+
+    public void onFilter(Consumer<Batch> callback) { filterCallbacks.add(callback); }
+
+    public void onDrink(Consumer<Drink> callback) { drinkCallbacks.add(callback); }
+
+    public static Recipe findRecipe(boolean mixer, FluidStack first, FluidStack second) {
+        for (Recipe recipe : API.recipes) {
+            if ((recipe.second() != null) != mixer) continue;
+            if (first.is(recipe.first()) && (!mixer || second.is(recipe.second()))) return recipe;
+            if (mixer && first.is(recipe.second()) && second.is(recipe.first())) {
+                return new Recipe(recipe.second(), recipe.secondMb(), recipe.first(), recipe.firstMb(),
+                        recipe.output(), recipe.outputMb());
+            }
+        }
+        return null;
+    }
+
+    public static FluidStack process(boolean mixer, FluidStack first, FluidStack second, FluidStack result) {
+        List<Consumer<Batch>> callbacks = mixer ? API.mixerCallbacks : API.filterCallbacks;
+        if (callbacks.isEmpty()) return result;
+        Batch batch = new Batch(first, second, result);
+        for (var callback : callbacks) {
+            try {
+                callback.accept(batch);
+            } catch (RuntimeException exception) {
+                LogUtils.getLogger().error("FoodSafety machine callback failed", exception);
+                return FluidStack.EMPTY;
+            }
+        }
+        return batch.output;
+    }
+
+    public static void finishDrink(LivingEntityUseItemEvent.Finish event) {
+        LivingEntity consumer = event.getEntity();
+        ItemStack item = event.getItem();
+        if (API.drinkCallbacks.isEmpty() || consumer.level().isClientSide
+                || !(item.getItem() instanceof JuiceBucketItem || item.getItem() instanceof DrinkBlockItem
+                || item.getItem() instanceof CocktailBlockItem)) return;
+
+        Drink drink = new Drink(consumer, item);
+        for (var callback : API.drinkCallbacks) {
+            try {
+                callback.accept(drink);
+            } catch (RuntimeException exception) {
+                LogUtils.getLogger().error("FoodSafety drink callback failed", exception);
+            }
+        }
+    }
+
+    public record Recipe(Fluid first, int firstMb, Fluid second, int secondMb, Fluid output, int outputMb) {
+        public FluidStack createResult(FluidStack left, FluidStack right) {
+            FluidStack result = new FluidStack(output.builtInRegistryHolder(), outputMb, left.getComponentsPatch());
+            result.remove(JuiceData.component());
+            if (second != null) {
+                Shares shares = Shares.combine(JuiceData.makers(left), firstMb, JuiceData.makers(right), secondMb,
+                        FoodSafetyConfig.MAX_MAKERS.get());
+                if (shares != null) result.set(JuiceData.component(), shares);
+            }
+            return result;
+        }
+    }
+
+    public static final class Batch {
+        private final FluidStack first;
+        private final FluidStack second;
+        private FluidStack output;
+
+        private Batch(FluidStack first, FluidStack second, FluidStack output) {
+            this.first = first;
+            this.second = second;
+            this.output = output;
+        }
+
+        public String getFirstFluidId() { return BuiltInRegistries.FLUID.getKey(first.getFluid()).toString(); }
+
+        public String getSecondFluidId() { return BuiltInRegistries.FLUID.getKey(second.getFluid()).toString(); }
+
+        public FluidStack getFirst() { return first.copy(); }
+
+        public FluidStack getSecond() { return second.copy(); }
+
+        public FluidStack getOutput() { return output.copy(); }
+
+        public void setOutput(FluidStack stack) { output = stack.copy(); }
+
+        public void setOutput(String id, int amount) {
+            output = new FluidStack(fluid(id).builtInRegistryHolder(), volume(amount, 2000), output.getComponentsPatch());
+        }
+
+        public void cancel() { output = FluidStack.EMPTY; }
+    }
+
+    public static final class Drink {
+        private final LivingEntity consumer;
+        private final ItemStack item;
+        private final Shares shares;
+
+        private Drink(LivingEntity consumer, ItemStack item) {
+            this.consumer = consumer;
+            this.item = item.copy();
+            this.shares = item.get(JuiceData.component());
+        }
+
+        public ItemStack getItem() { return item.copy(); }
+
+        public String getItemId() { return BuiltInRegistries.ITEM.getKey(item.getItem()).toString(); }
+
+        public int getTotalParts() { return Shares.SCALE; }
+
+        public int getUnsignedParts() {
+            return Shares.SCALE - getMakers().stream().mapToInt(Shares.Maker::parts).sum();
+        }
+
+        public List<Shares.Maker> getMakers() { return shares == null ? List.of() : shares.makers(); }
+
+        public Map<String, Integer> getEntityParts() {
+            Map<String, Integer> parts = new LinkedHashMap<>();
+            for (var maker : getMakers()) {
+                if (maker.entityType() != null) parts.merge(maker.entityType(), maker.parts(), Integer::sum);
+            }
+            return parts;
+        }
+
+        public int parts(String entityType) { return getEntityParts().getOrDefault(entityType, 0); }
+
+        public void effect(String id, int ticks, int amplifier) {
+            if (ticks <= 0 || amplifier < 0 || amplifier > 255) throw new IllegalArgumentException("Invalid effect duration or amplifier");
+            var effect = BuiltInRegistries.MOB_EFFECT.getHolder(ResourceLocation.parse(id))
+                    .orElseThrow(() -> new IllegalArgumentException("Unknown effect " + id));
+            consumer.addEffect(new MobEffectInstance(effect, ticks, amplifier));
+        }
+    }
+
+    private static Fluid fluid(String id) {
+        Fluid fluid = BuiltInRegistries.FLUID.getOptional(ResourceLocation.parse(id)).orElse(Fluids.EMPTY);
+        if (fluid == Fluids.EMPTY) throw new IllegalArgumentException("Unknown or empty fluid " + id);
+        return fluid;
+    }
+
+    private static int volume(int amount, int capacity) {
+        if (amount < 1 || amount > capacity) throw new IllegalArgumentException("Fluid amount must be 1–" + capacity);
+        return amount;
+    }
+}

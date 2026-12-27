@@ -22,7 +22,7 @@ public record Shares(List<Maker> makers) {
 
     public record Maker(UUID id, String entityType, String name, int parts) {
         public Maker {
-            if ((id == null) == (entityType == null) || (id != null) != (name != null)
+            if ((id == null && entityType == null) || (id != null) != (name != null)
                     || (name != null && name.length() > 256) || parts <= 0 || parts > SCALE) {
                 throw new IllegalArgumentException("Invalid maker");
             }
@@ -41,9 +41,13 @@ public record Shares(List<Maker> makers) {
     }
 
     public static Shares individual(UUID id, String name) {
+        return individual(id, name, null);
+    }
+
+    public static Shares individual(UUID id, String name, String entityType) {
         int end = Math.min(name.length(), 256);
         if (end < name.length() && Character.isHighSurrogate(name.charAt(end - 1))) end--;
-        return new Shares(List.of(new Maker(id, name.substring(0, end), SCALE)));
+        return new Shares(List.of(new Maker(id, entityType, name.substring(0, end), SCALE)));
     }
 
     public static Shares entity(String entityType) {
@@ -106,9 +110,16 @@ public record Shares(List<Maker> makers) {
         for (Maker maker : shares.makers) {
             Weight weight = new Weight(maker, (long) maker.parts * amount);
             weights.merge(maker.key(), weight, (old, added) -> new Weight(
-                    maker.id == null || old.maker.name.compareTo(maker.name) <= 0 ? old.maker : maker,
+                    preferredMaker(old.maker, maker),
                     old.weight + added.weight));
         }
+    }
+
+    private static Maker preferredMaker(Maker first, Maker second) {
+        if (first.id == null) return first;
+        if (first.entityType == null && second.entityType != null) return second;
+        if (second.entityType == null && first.entityType != null) return first;
+        return first.name.compareTo(second.name) <= 0 ? first : second;
     }
 
     private record Weight(Maker maker, long weight) {}

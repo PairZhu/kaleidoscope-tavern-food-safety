@@ -66,11 +66,11 @@ abstract class PressingTubMixin {
     @Unique
     private static Shares tavernJuice$maker(LivingEntity presser) {
         if (presser instanceof Player player) {
-            return Shares.individual(player.getUUID(), player.getGameProfile().getName());
+            return Shares.individual(player.getUUID(), player.getGameProfile().getName(), "minecraft:player");
         }
         ResourceLocation type = BuiltInRegistries.ENTITY_TYPE.getKey(presser.getType());
         if (TAVERN_JUICE_MAID.equals(type)) {
-            return Shares.individual(presser.getUUID(), presser.getName().getString());
+            return Shares.individual(presser.getUUID(), presser.getName().getString(), type.toString());
         }
         return Shares.entity(type.toString());
     }

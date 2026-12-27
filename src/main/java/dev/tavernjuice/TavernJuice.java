@@ -4,6 +4,7 @@ import com.github.ysbbbbbb.kaleidoscopetavern.block.mixology.CocktailBlock;
 import com.github.ysbbbbbb.kaleidoscopetavern.block.mixology.SignatureCocktailBlock;
 import com.github.ysbbbbbb.kaleidoscopetavern.game.tap.TapBehaviorManager;
 import dev.tavernjuice.block.CocktailMakersBlockEntity;
+import dev.tavernjuice.compat.FoodSafetyScripts;
 import dev.tavernjuice.block.FluidMachineBlock;
 import dev.tavernjuice.block.FluidMachineBlockEntity;
 import dev.tavernjuice.block.FluidMachineTapBehavior;
@@ -98,6 +99,7 @@ public final class TavernJuice {
         modBus.addListener(TavernJuice::registerCapabilities);
         modBus.addListener(TavernJuice::registerTapBehaviors);
         NeoForge.EVENT_BUS.addListener(TavernJuice::addTooltip);
+        NeoForge.EVENT_BUS.addListener(FoodSafetyScripts::finishDrink);
     }
 
     private static void registerTapBehaviors(FMLCommonSetupEvent event) {

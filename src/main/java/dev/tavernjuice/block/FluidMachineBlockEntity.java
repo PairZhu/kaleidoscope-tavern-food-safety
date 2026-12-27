@@ -3,6 +3,7 @@ package dev.tavernjuice.block;
 import dev.tavernjuice.FoodSafetyConfig;
 import dev.tavernjuice.JuiceData;
 import dev.tavernjuice.TavernJuice;
+import dev.tavernjuice.compat.FoodSafetyScripts;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -20,6 +21,7 @@ import java.util.List;
 public final class FluidMachineBlockEntity extends BlockEntity {
     private static final int BUCKET = 1000;
     private final boolean mixer;
+    private boolean processing;
     private final List<FluidTank> inputs;
     private final FluidTank output;
     private final IFluidHandler inputHandler;
@@ -53,10 +55,26 @@ public final class FluidMachineBlockEntity extends BlockEntity {
     }
 
     public void process() {
+        if (processing || (level != null && level.isClientSide)) return;
+        processing = true;
+        try {
+            processBatch();
+        } finally {
+            processing = false;
+        }
+    }
+
+    private void processBatch() {
+        if (output.getSpace() == 0) return;
         FluidTank first = inputs.getFirst();
         if (first.isEmpty()) return;
-        if (mixer) {
-            FluidTank second = inputs.get(1);
+        FluidTank second = mixer ? inputs.get(1) : null;
+        FluidStack right = second == null ? FluidStack.EMPTY : second.getFluid();
+        var recipe = FoodSafetyScripts.findRecipe(mixer, first.getFluid(), right);
+        if (recipe != null) {
+            if (first.getFluidAmount() < recipe.firstMb() || right.getAmount() < recipe.secondMb()) return;
+            runBatch(first, second, recipe.firstMb(), recipe.secondMb(), recipe.createResult(first.getFluid(), right));
+        } else if (mixer) {
             int available = Math.min(first.getFluidAmount(), second.getFluidAmount());
             int mixUnit = FoodSafetyConfig.MIX_UNIT.get();
             int units = Math.min(available / mixUnit, output.getSpace() / (2 * mixUnit));
@@ -65,16 +83,27 @@ public final class FluidMachineBlockEntity extends BlockEntity {
             int amount = units * mixUnit;
             FluidStack merged = JuiceData.mix(first.getFluid().copyWithAmount(amount),
                     second.getFluid().copyWithAmount(amount));
-            if (output.fill(merged, IFluidHandler.FluidAction.SIMULATE) != merged.getAmount()) return;
-
-            output.fill(merged, IFluidHandler.FluidAction.EXECUTE);
-            first.drain(amount, IFluidHandler.FluidAction.EXECUTE);
-            second.drain(amount, IFluidHandler.FluidAction.EXECUTE);
+            runBatch(first, second, amount, amount, merged);
         } else {
-            FluidStack cleaned = JuiceData.unsignedCopy(first.getFluid());
-            int accepted = output.fill(cleaned, IFluidHandler.FluidAction.EXECUTE);
-            if (accepted > 0) first.drain(accepted, IFluidHandler.FluidAction.EXECUTE);
+            int amount = Math.min(first.getFluidAmount(), output.getSpace());
+            FluidStack cleaned = JuiceData.unsignedCopy(first.getFluid()).copyWithAmount(amount);
+            runBatch(first, null, amount, 0, cleaned);
         }
+    }
+
+    private void runBatch(FluidTank first, @Nullable FluidTank second, int firstMb, int secondMb, FluidStack result) {
+        FluidStack left = first.getFluid().copyWithAmount(firstMb);
+        FluidStack right = second == null ? FluidStack.EMPTY : second.getFluid().copyWithAmount(secondMb);
+        FluidStack product = FoodSafetyScripts.process(mixer, left, right, result);
+        if (product.isEmpty() || output.fill(product, IFluidHandler.FluidAction.SIMULATE) != product.getAmount()
+                || first.drain(left, IFluidHandler.FluidAction.SIMULATE).getAmount() != firstMb
+                || (second != null && second.drain(right, IFluidHandler.FluidAction.SIMULATE).getAmount() != secondMb)) {
+            return;
+        }
+
+        first.drain(left, IFluidHandler.FluidAction.EXECUTE);
+        if (second != null) second.drain(right, IFluidHandler.FluidAction.EXECUTE);
+        output.fill(product, IFluidHandler.FluidAction.EXECUTE);
     }
 
     @Override

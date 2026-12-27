@@ -59,7 +59,7 @@ public final class JuiceData {
     }
 
     public static Component makerName(Shares.Maker maker) {
-        if (maker.entityType() == null) return Component.literal(maker.name());
+        if (maker.id() != null) return Component.literal(maker.name());
         ResourceLocation type = ResourceLocation.parse(maker.entityType());
         return Component.translatableWithFallback(type.toLanguageKey("entity"), type.toString());
     }

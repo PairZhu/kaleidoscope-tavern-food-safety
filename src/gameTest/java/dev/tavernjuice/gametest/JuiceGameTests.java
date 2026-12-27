@@ -239,7 +239,7 @@ public final class JuiceGameTests {
         test.assertTrue(tub.press(otherVillager, 1), "second villager press failed");
         assertParts(test, tub.getFluid().getFluid(), List.of(500_000, 500_000));
         var makers = JuiceData.makers(tub.getFluid().getFluid()).makers();
-        test.assertTrue(makers.contains(new Shares.Maker(player.getUUID(),
+        test.assertTrue(makers.contains(new Shares.Maker(player.getUUID(), "minecraft:player",
                 player.getGameProfile().getName(), 500_000)), "player UUID and account name");
         test.assertTrue(makers.contains(new Shares.Maker(null, "minecraft:villager", null, 500_000)),
                 "both villagers contributed under the entity type alone");
@@ -455,8 +455,8 @@ public final class JuiceGameTests {
                 "named maids can press grapes");
         var makers = JuiceData.makers(tub.getFluid().getFluid()).makers();
         test.assertValueEqual(makers.size(), 2, "one maker per maid");
-        test.assertTrue(makers.contains(new Shares.Maker(first.getUUID(), "Reimu", 666_667)), "first maid");
-        test.assertTrue(makers.contains(new Shares.Maker(second.getUUID(), "Marisa", 333_333)), "second maid");
+        test.assertTrue(makers.contains(new Shares.Maker(first.getUUID(), "touhou_little_maid:maid", "Reimu", 666_667)), "first maid");
+        test.assertTrue(makers.contains(new Shares.Maker(second.getUUID(), "touhou_little_maid:maid", "Marisa", 333_333)), "second maid");
         test.succeed();
     }
 
@@ -553,6 +553,49 @@ public final class JuiceGameTests {
                 .thenExecute(() -> test.assertValueEqual(output.getFluidInTank(0).getAmount(), 1750,
                         "one bottle drawn from the machine output"))
                 .thenSucceed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void kubejsIntegration(GameTestHelper test) {
+        if (!ModList.get().isLoaded("kubejs")) {
+            test.succeed();
+            return;
+        }
+
+        test.setBlock(MACHINE, TavernJuice.MIXER.get());
+        FluidMachineBlockEntity mixer = test.getBlockEntity(MACHINE);
+        var input = mixer.handler(Direction.SOUTH);
+        var output = mixer.handler(Direction.NORTH);
+        input.fill(new FluidStack(Fluids.LAVA, 250), EXECUTE);
+        input.fill(new FluidStack(Fluids.WATER, 250), EXECUTE);
+        mixer.process();
+        test.assertValueEqual(output.getFluidInTank(0).getAmount(), 250, "KubeJS mix callback changes yield");
+        test.assertTrue(output.getFluidInTank(0).is(Fluids.WATER), "KubeJS mixed product");
+
+        BlockPos filterPos = MACHINE.east();
+        test.setBlock(filterPos, TavernJuice.FILTER.get());
+        FluidMachineBlockEntity filter = test.getBlockEntity(filterPos);
+        filter.handler(Direction.SOUTH).fill(new FluidStack(Fluids.LAVA, 250), EXECUTE);
+        filter.process();
+        var filtered = filter.handler(Direction.NORTH).getFluidInTank(0);
+        test.assertValueEqual(filtered.getAmount(), 125, "KubeJS filter callback changes yield");
+        test.assertTrue(filtered.is(Fluids.WATER), "KubeJS filtered product");
+
+        var player = test.makeMockPlayer(GameType.SURVIVAL);
+        var juice = new ItemStack(ModItems.GRAPE_BUCKET.get());
+        var wine = new ItemStack(BuiltInRegistries.ITEM.get(
+                ResourceLocation.fromNamespaceAndPath("kaleidoscope_tavern", "wine")));
+        var signer = Shares.entity("minecraft:villager");
+        juice.set(JuiceData.component(), signer);
+        wine.set(JuiceData.component(), signer);
+        var bus = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+        bus.post(new net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Finish(
+                player, juice, 0, new ItemStack(Items.BUCKET)));
+        test.assertTrue(player.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED), "juice applies speed");
+        bus.post(new net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Finish(
+                player, wine, 0, ItemStack.EMPTY));
+        test.assertTrue(player.hasEffect(net.minecraft.world.effect.MobEffects.REGENERATION), "wine applies regeneration");
+        test.succeed();
     }
 
     private static void assertParts(GameTestHelper test, FluidStack fluid, List<Integer> expected) {
