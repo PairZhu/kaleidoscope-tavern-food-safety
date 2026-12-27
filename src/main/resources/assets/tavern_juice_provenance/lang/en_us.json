@@ -3,5 +3,6 @@
   "block.tavern_juice_provenance.juice_mixer": "Juice Mixer",
   "block.tavern_juice_provenance.juice_filter": "Juice Filter",
   "tooltip.tavern_juice_provenance.makers": "Made by",
-  "tooltip.tavern_juice_provenance.share": "%1$s  %2$s%%"
+  "tooltip.tavern_juice_provenance.share": "%1$s  %2$s%%",
+  "item.tavern_juice_provenance.maker_list": "Full Maker List"
 }

@@ -7,11 +7,15 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
 
+import java.math.BigDecimal;
+import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Stream;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -42,6 +46,16 @@ public final class JuiceData {
                     Optional.ofNullable(maker.entityType()).map(ResourceLocation::parse),
                     Optional.ofNullable(maker.name()), maker.parts());
         }
+    }
+
+    public static Stream<Shares.Maker> sortedMakers(Shares shares) {
+        return shares.makers().stream()
+                .sorted(Comparator.comparingInt(Shares.Maker::parts).reversed().thenComparing(Shares.Maker::key));
+    }
+
+    public static MutableComponent makerLine(Shares.Maker maker) {
+        return Component.translatable("tooltip.tavern_juice_provenance.share", makerName(maker),
+                BigDecimal.valueOf(maker.parts(), 4).stripTrailingZeros().toPlainString());
     }
 
     public static Component makerName(Shares.Maker maker) {

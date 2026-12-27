@@ -3,5 +3,6 @@
   "block.tavern_juice_provenance.juice_mixer": "果汁混合器",
   "block.tavern_juice_provenance.juice_filter": "果汁过滤器",
   "tooltip.tavern_juice_provenance.makers": "制作者",
-  "tooltip.tavern_juice_provenance.share": "%1$s  %2$s%%"
+  "tooltip.tavern_juice_provenance.share": "%1$s  %2$s%%",
+  "item.tavern_juice_provenance.maker_list": "完整制作者名单"
 }

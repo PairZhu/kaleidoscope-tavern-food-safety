@@ -9,6 +9,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.bus.api.IEventBus;
@@ -21,8 +23,6 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
-import java.math.BigDecimal;
-import java.util.Comparator;
 import java.util.function.Supplier;
 
 @Mod(TavernJuice.ID)
@@ -31,6 +31,8 @@ public final class TavernJuice {
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ID);
     private static final DeferredRegister<CreativeModeTab> TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
+    private static final DeferredRegister<RecipeSerializer<?>> RECIPES =
+            DeferredRegister.create(Registries.RECIPE_SERIALIZER, ID);
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ID);
     private static final DeferredRegister<DataComponentType<?>> COMPONENTS =
             DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, ID);
@@ -48,6 +50,9 @@ public final class TavernJuice {
             () -> DataComponentType.<Shares>builder().persistent(JuiceData.CODEC)
                     .networkSynchronized(ByteBufCodecs.fromCodec(JuiceData.CODEC)).build());
 
+    public static final Supplier<RecipeSerializer<MakerListRecipe>> MAKER_LIST = RECIPES.register(
+            "maker_list", () -> new SimpleCraftingRecipeSerializer<>(MakerListRecipe::new));
+
     private static final Supplier<CreativeModeTab> TAB = TABS.register("food_safety",
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.tavern_juice_provenance.food_safety"))
@@ -64,6 +69,7 @@ public final class TavernJuice {
         ITEMS.registerSimpleBlockItem("juice_filter", FILTER);
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
+        RECIPES.register(modBus);
         TABS.register(modBus);
         COMPONENTS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
@@ -80,11 +86,10 @@ public final class TavernJuice {
         if (shares == null) return;
         event.getToolTip().add(Component.translatable("tooltip.tavern_juice_provenance.makers")
                 .withStyle(ChatFormatting.GRAY));
-        shares.makers().stream()
-                .sorted(Comparator.comparingInt(Shares.Maker::parts).reversed().thenComparing(Shares.Maker::key))
-                .forEach(maker -> event.getToolTip().add(Component.translatable(
-                        "tooltip.tavern_juice_provenance.share", JuiceData.makerName(maker),
-                        BigDecimal.valueOf(maker.parts(), 4).stripTrailingZeros().toPlainString())
-                        .withStyle(ChatFormatting.GRAY)));
+        JuiceData.sortedMakers(shares).limit(3).forEach(maker ->
+                event.getToolTip().add(JuiceData.makerLine(maker).withStyle(ChatFormatting.GRAY)));
+        if (shares.makers().size() > 3) {
+            event.getToolTip().add(Component.literal("…").withStyle(ChatFormatting.GRAY));
+        }
     }
 }

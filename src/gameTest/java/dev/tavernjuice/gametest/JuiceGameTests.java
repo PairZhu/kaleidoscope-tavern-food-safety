@@ -9,6 +9,7 @@ import com.github.ysbbbbbb.kaleidoscopetavern.init.ModItems;
 import com.github.ysbbbbbb.kaleidoscopetavern.item.BottleBlockItem;
 import dev.tavernjuice.BuiltinBrewing;
 import dev.tavernjuice.JuiceData;
+import dev.tavernjuice.MakerListRecipe;
 import dev.tavernjuice.Shares;
 import dev.tavernjuice.TavernJuice;
 import dev.tavernjuice.block.FluidMachineBlockEntity;
@@ -29,6 +30,8 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -400,6 +403,56 @@ public final class JuiceGameTests {
         test.assertValueEqual(makers.size(), 2, "one maker per maid");
         test.assertTrue(makers.contains(new Shares.Maker(first.getUUID(), "Reimu", 666_667)), "first maid");
         test.assertTrue(makers.contains(new Shares.Maker(second.getUUID(), "Marisa", 333_333)), "second maid");
+        test.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void makerListCrafting(GameTestHelper test) {
+        var level = test.getLevel();
+        var registries = level.registryAccess();
+        var shares = new Shares(List.of(
+                new Shares.Maker(new UUID(0, 1), "Alice", 100_000),
+                new Shares.Maker(new UUID(0, 2), "Bob", 400_000),
+                new Shares.Maker(new UUID(0, 3), "Carol", 200_000),
+                new Shares.Maker(new UUID(0, 4), "Diana", 300_000)));
+        var wine = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("kaleidoscope_tavern", "wine"));
+        for (var item : List.of(ModItems.GRAPE_BUCKET.get(), wine)) {
+            var drink = new ItemStack(item, 2);
+            drink.set(JuiceData.component(), shares);
+            drink.set(DataComponents.CUSTOM_NAME, Component.literal("Keep this name"));
+            var input = CraftingInput.of(2, 1, List.of(drink, new ItemStack(Items.BOOK)));
+            var recipe = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level)
+                    .map(holder -> holder.value()).orElse(null);
+            test.assertTrue(recipe instanceof MakerListRecipe, "book matches the custom shapeless recipe");
+            var result = recipe.assemble(input, registries);
+            test.assertTrue(result.is(Items.WRITTEN_BOOK), "crafting creates a readable book");
+            var pages = result.get(DataComponents.WRITTEN_BOOK_CONTENT).getPages(false);
+            test.assertValueEqual(pages.size(), 4, "complete list in book");
+            test.assertTrue(pages.getFirst().getString().contains("Bob")
+                    && pages.getLast().getString().contains("Alice"), "highest shares first");
+            test.assertTrue(ItemStack.matches(recipe.getRemainingItems(input).getFirst(), drink.copyWithCount(1)),
+                    "returns full original container");
+            var penInput = CraftingInput.of(2, 1, List.of(new ItemStack(Items.WRITABLE_BOOK), drink));
+            test.assertFalse(recipe.matches(penInput, level), "book and quill does not match");
+            var unsigned = CraftingInput.of(2, 1, List.of(new ItemStack(Items.BOOK), new ItemStack(item)));
+            test.assertFalse(recipe.matches(unsigned, level), "unsigned drink does not match");
+
+            if (ModList.get().isLoaded("create")) {
+                var clipboard = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("create", "clipboard"));
+                var clipInput = CraftingInput.of(2, 1, List.of(new ItemStack(clipboard), drink));
+                test.assertTrue(recipe.matches(clipInput, level), "clipboard matches");
+                var written = recipe.assemble(clipInput, registries);
+                test.assertTrue(written.is(clipboard), "clipboard is written with Create's codec");
+                var encoded = written.save(registries).toString();
+                for (String name : List.of("Alice", "Bob", "Carol", "Diana")) {
+                    test.assertTrue(encoded.contains(name), "clipboard contains " + name);
+                }
+                test.assertTrue(ItemStack.matches(recipe.getRemainingItems(clipInput).get(1), drink.copyWithCount(1)),
+                        "clipboard returns full original container");
+                test.assertFalse(recipe.matches(CraftingInput.of(2, 1, List.of(written, drink)), level),
+                        "written clipboard cannot be overwritten");
+            }
+        }
         test.succeed();
     }
 
