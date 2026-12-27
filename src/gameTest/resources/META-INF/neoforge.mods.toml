@@ -4,13 +4,13 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="tavern_juice_provenance_tests"
-version="0.1.7"
+version="0.1.8"
 displayName="Kaleidoscope Tavern: Food Safety Game Tests"
 
 [[dependencies.tavern_juice_provenance_tests]]
 modId="tavern_juice_provenance"
 type="required"
-versionRange="[0.1.7]"
+versionRange="[0.1.8]"
 ordering="AFTER"
 side="BOTH"
 

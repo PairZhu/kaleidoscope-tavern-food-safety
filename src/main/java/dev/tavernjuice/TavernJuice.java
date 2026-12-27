@@ -1,7 +1,9 @@
 package dev.tavernjuice;
 
+import com.github.ysbbbbbb.kaleidoscopetavern.game.tap.TapBehaviorManager;
 import dev.tavernjuice.block.FluidMachineBlock;
 import dev.tavernjuice.block.FluidMachineBlockEntity;
+import dev.tavernjuice.block.FluidMachineTapBehavior;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
@@ -17,6 +19,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -74,7 +77,16 @@ public final class TavernJuice {
         COMPONENTS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
         modBus.addListener(TavernJuice::registerCapabilities);
+        modBus.addListener(TavernJuice::registerTapBehaviors);
         NeoForge.EVENT_BUS.addListener(TavernJuice::addTooltip);
+    }
+
+    private static void registerTapBehaviors(FMLCommonSetupEvent event) {
+        event.enqueueWork(() -> {
+            var behavior = new FluidMachineTapBehavior();
+            TapBehaviorManager.register(MIXER.get(), behavior);
+            TapBehaviorManager.register(FILTER.get(), behavior);
+        });
     }
 
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {
