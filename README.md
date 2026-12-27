@@ -18,3 +18,5 @@
 ```
 
 发布 JAR 位于 `build/libs`。测试服保存在 `run-gametest`，默认开发客户端保存在 `run`。可选的 `createTestJars` 参数用于验证机械动力双支路。未传入该参数时会跳过这项管道联调。
+
+如需构建后自动安装，在项目根目录创建 `local.properties`，填写 `gameModsDir=D:/path/to/instance/mods`。配置后运行 `.\gradlew.bat build` 即可从该目录读取 Tavern 依赖，并在构建检查通过后覆盖 `mods/tavern-juice-provenance.jar`。安装时也会清理本附属模组旧的带版本号 JAR。

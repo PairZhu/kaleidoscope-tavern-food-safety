@@ -7,7 +7,17 @@ group = 'dev.tavernjuice'
 version = '0.1.1'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
+def localSettings = new Properties()
+def localConfig = file('local.properties')
+if (localConfig.isFile()) {
+    localConfig.withReader('UTF-8') { localSettings.load(it) }
+}
+
+def gameModsDir = providers.gradleProperty('gameModsDir')
+        .orElse(providers.provider { localSettings.getProperty('gameModsDir') })
+        .map { file(it) }
 def tavernJar = providers.gradleProperty('tavernJar').map { file(it) }
+        .orElse(gameModsDir.map { new File(it, 'kaleidoscopetavern-1.2.0-neoforge+mc1.21.1.jar') })
 def createTestJars = providers.gradleProperty('createTestJars')
         .map { paths -> paths.split(java.util.regex.Pattern.quote(File.pathSeparator)).collect { file(it) } }
 
@@ -81,3 +91,36 @@ tasks.register('checkShares', JavaExec) {
 }
 tasks.named('test') { enabled = false }
 tasks.named('check') { dependsOn 'checkShares' }
+
+def modJar = tasks.named('jar', Jar)
+def installLocalMod = tasks.register('installLocalMod') {
+    group = 'build'
+    description = 'Installs the checked mod JAR into the configured game mods directory.'
+    dependsOn modJar, tasks.named('check')
+    onlyIf('a game mods directory is configured') { gameModsDir.isPresent() }
+    doLast {
+        def mods = gameModsDir.get()
+        if (!mods.isDirectory()) {
+            throw new GradleException("Game mods directory does not exist: ${mods}")
+        }
+
+        def destination = new File(mods, 'tavern-juice-provenance.jar')
+        def staged = java.nio.file.Files.createTempFile(mods.toPath(), '.tavern-juice-provenance-', '.tmp')
+        try {
+            java.nio.file.Files.copy(modJar.get().archiveFile.get().asFile.toPath(), staged,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            java.nio.file.Files.move(staged, destination.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            java.nio.file.Files.deleteIfExists(staged)
+        }
+
+        mods.eachFile(groovy.io.FileType.FILES) { candidate ->
+            if (candidate.name ==~ /tavern-juice-provenance-[0-9]+[.][0-9]+[.][0-9]+[.]jar/) {
+                java.nio.file.Files.delete(candidate.toPath())
+            }
+        }
+        logger.lifecycle("Installed ${destination}")
+    }
+}
+tasks.named('build') { dependsOn installLocalMod }
