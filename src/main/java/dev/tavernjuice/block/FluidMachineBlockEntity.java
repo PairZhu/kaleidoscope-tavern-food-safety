@@ -17,6 +17,7 @@ import java.util.List;
 
 public final class FluidMachineBlockEntity extends BlockEntity {
     private static final int BUCKET = 1000;
+    private static final int MIX_UNIT = 250;
     private final boolean mixer;
     private final List<FluidTank> inputs;
     private final FluidTank output;
@@ -52,13 +53,18 @@ public final class FluidMachineBlockEntity extends BlockEntity {
         if (first.isEmpty()) return;
         if (mixer) {
             FluidTank second = inputs.get(1);
-            if (!output.isEmpty() || first.getFluidAmount() != BUCKET || second.getFluidAmount() != BUCKET
-                    || !JuiceData.canMix(first.getFluid(), second.getFluid())) return;
-            FluidStack merged = JuiceData.mix(first.getFluid(), second.getFluid());
-            first.setFluid(FluidStack.EMPTY);
-            second.setFluid(FluidStack.EMPTY);
-            output.setFluid(merged);
-            setChanged();
+            int available = Math.min(first.getFluidAmount(), second.getFluidAmount());
+            int units = Math.min(available / MIX_UNIT, output.getSpace() / (2 * MIX_UNIT));
+            if (units == 0 || !JuiceData.canMix(first.getFluid(), second.getFluid())) return;
+
+            int amount = units * MIX_UNIT;
+            FluidStack merged = JuiceData.mix(first.getFluid().copyWithAmount(amount),
+                    second.getFluid().copyWithAmount(amount));
+            if (output.fill(merged, IFluidHandler.FluidAction.SIMULATE) != merged.getAmount()) return;
+
+            output.fill(merged, IFluidHandler.FluidAction.EXECUTE);
+            first.drain(amount, IFluidHandler.FluidAction.EXECUTE);
+            second.drain(amount, IFluidHandler.FluidAction.EXECUTE);
         } else {
             FluidStack cleaned = JuiceData.unsignedCopy(first.getFluid());
             int accepted = output.fill(cleaned, IFluidHandler.FluidAction.EXECUTE);
