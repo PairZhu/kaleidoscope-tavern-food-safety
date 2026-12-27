@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "tavern_juice_provenance:juice_mixer",
+    "tavern_juice_provenance:juice_filter"
+  ]
+}

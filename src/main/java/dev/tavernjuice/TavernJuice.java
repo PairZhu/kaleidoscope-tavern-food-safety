@@ -43,9 +43,9 @@ public final class TavernJuice {
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ID);
 
     public static final Supplier<FluidMachineBlock> MIXER = BLOCKS.register("juice_mixer",
-            () -> new FluidMachineBlock(true, BlockBehaviour.Properties.of().strength(2)));
+            () -> new FluidMachineBlock(true, BlockBehaviour.Properties.of().strength(2.5F)));
     public static final Supplier<FluidMachineBlock> FILTER = BLOCKS.register("juice_filter",
-            () -> new FluidMachineBlock(false, BlockBehaviour.Properties.of().strength(2)));
+            () -> new FluidMachineBlock(false, BlockBehaviour.Properties.of().strength(2.5F)));
     public static final Supplier<BlockEntityType<FluidMachineBlockEntity>> MACHINE = BLOCK_ENTITIES.register(
             "fluid_machine", () -> BlockEntityType.Builder.of(FluidMachineBlockEntity::new,
                     MIXER.get(), FILTER.get()).build(null));
