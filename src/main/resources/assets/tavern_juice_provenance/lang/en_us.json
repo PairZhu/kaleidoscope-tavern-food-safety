@@ -1,6 +1,6 @@
 {
   "block.tavern_juice_provenance.juice_mixer": "Juice Mixer",
   "block.tavern_juice_provenance.juice_filter": "Juice Filter",
-  "tooltip.tavern_juice_provenance.makers": "Pressed by",
+  "tooltip.tavern_juice_provenance.makers": "Made by",
   "tooltip.tavern_juice_provenance.share": "%1$s  %2$s%%"
 }

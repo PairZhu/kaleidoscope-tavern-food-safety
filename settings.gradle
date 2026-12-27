@@ -4,4 +4,4 @@ pluginManagement {
         maven { url = 'https://maven.neoforged.net/releases' }
     }
 }
-rootProject.name = 'rosen-tavern-food-safety'
+rootProject.name = 'kaleidoscope-tavern-food-safety'
