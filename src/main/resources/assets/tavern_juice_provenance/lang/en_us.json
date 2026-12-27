@@ -4,5 +4,9 @@
   "block.tavern_juice_provenance.juice_filter": "Juice Filter",
   "tooltip.tavern_juice_provenance.makers": "Made by",
   "tooltip.tavern_juice_provenance.share": "%1$s  %2$s%%",
-  "item.tavern_juice_provenance.maker_list": "Full Maker List"
+  "item.tavern_juice_provenance.maker_list": "Full Maker List",
+  "block.tavern_juice_provenance.grape_juice_bottle": "Bottle of Grape Juice",
+  "block.tavern_juice_provenance.ice_grape_juice_bottle": "Bottle of Ice Grape Juice",
+  "block.tavern_juice_provenance.gold_grape_juice_bottle": "Bottle of Golden Grape Juice",
+  "block.tavern_juice_provenance.green_grape_juice_bottle": "Bottle of Green Grape Juice"
 }

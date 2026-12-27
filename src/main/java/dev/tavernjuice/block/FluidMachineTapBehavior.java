@@ -5,7 +5,13 @@ import com.github.ysbbbbbb.kaleidoscopetavern.block.brew.TapBlock;
 import com.github.ysbbbbbb.kaleidoscopetavern.game.tap.impl.LavaCauldronTapBehavior;
 import com.github.ysbbbbbb.kaleidoscopetavern.game.tap.impl.WaterCauldronTapBehavior;
 import com.github.ysbbbbbb.kaleidoscopetavern.init.ModBlocks;
+import com.github.ysbbbbbb.kaleidoscopetavern.block.brew.BottleBlock;
+import com.github.ysbbbbbb.kaleidoscopetavern.blockentity.brew.DrinkBlockEntity;
+import com.github.ysbbbbbb.kaleidoscopetavern.init.ModParticles;
+import dev.tavernjuice.TavernJuice.JuiceBottle;
 import net.minecraft.core.BlockPos;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.world.entity.player.Player;
@@ -32,8 +38,9 @@ public final class FluidMachineTapBehavior implements ITapBehavior {
     public ParticleOptions onStartExtract(Level level, @Nullable Player player, BlockPos tapPos, BlockState tapState,
                                           BlockState sourceState, BlockState destinationState) {
         Extraction extraction = findExtraction(level, player, tapPos, tapState, sourceState, destinationState);
-        return extraction == null ? null : extraction.behavior().onStartExtract(
-                level, player, tapPos, tapState, sourceState, destinationState);
+        if (extraction == null) return null;
+        if (extraction.bottle() != null) return ModParticles.WATER_TAP_DRIP.get();
+        return extraction.behavior().onStartExtract(level, player, tapPos, tapState, sourceState, destinationState);
     }
 
     @Override
@@ -44,6 +51,23 @@ public final class FluidMachineTapBehavior implements ITapBehavior {
         if (extraction == null) return;
 
         BlockPos below = tapPos.below();
+        if (extraction.bottle() != null) {
+            var bottle = extraction.bottle();
+            var filledState = bottle.block().defaultBlockState()
+                    .setValue(BottleBlock.FACING, destinationState.getValue(BottleBlock.FACING))
+                    .setValue(BottleBlock.WATERLOGGED, destinationState.getValue(BottleBlock.WATERLOGGED));
+            if (!level.setBlockAndUpdate(below, filledState)) return;
+            if (!(level.getBlockEntity(below) instanceof DrinkBlockEntity drink)
+                    || !drink.addItem(bottle.filled(extraction.fluid()))) {
+                level.setBlockAndUpdate(below, destinationState);
+                return;
+            }
+            drink.setChanged();
+            extraction.source().drain(extraction.fluid(), IFluidHandler.FluidAction.EXECUTE);
+            level.playSound(null, below, SoundEvents.BREWING_STAND_BREW, SoundSource.BLOCKS, 1, 1);
+            ITapBehavior.sendParticles(level, tapPos);
+            return;
+        }
         extraction.behavior().onEndExtract(level, tapPos, tapState, sourceState, destinationState);
         if (level.getBlockState(below) != destinationState) {
             extraction.source().drain(extraction.fluid(), IFluidHandler.FluidAction.EXECUTE);
@@ -64,6 +88,10 @@ public final class FluidMachineTapBehavior implements ITapBehavior {
         int amount = destinationState.is(ModBlocks.EMPTY_BOTTLE.get()) ? BOTTLE_VOLUME : FluidType.BUCKET_VOLUME;
         FluidStack fluid = source.drain(amount, IFluidHandler.FluidAction.SIMULATE);
         if (fluid.getAmount() != amount) return null;
+        JuiceBottle bottle = JuiceBottle.forFluid(fluid);
+        if (bottle != null && destinationState.is(ModBlocks.EMPTY_BOTTLE.get())) {
+            return new Extraction(source, fluid, null, bottle);
+        }
         ITapBehavior behavior;
         if (fluid.is(Fluids.WATER)) {
             behavior = WATER;
@@ -73,8 +101,8 @@ public final class FluidMachineTapBehavior implements ITapBehavior {
             return null;
         }
         return behavior.isMatch(level, player, tapPos, tapState, sourceState, destinationState)
-                ? new Extraction(source, fluid, behavior) : null;
+                ? new Extraction(source, fluid, behavior, null) : null;
     }
 
-    private record Extraction(IFluidHandler source, FluidStack fluid, ITapBehavior behavior) {}
+    private record Extraction(IFluidHandler source, FluidStack fluid, ITapBehavior behavior, JuiceBottle bottle) {}
 }

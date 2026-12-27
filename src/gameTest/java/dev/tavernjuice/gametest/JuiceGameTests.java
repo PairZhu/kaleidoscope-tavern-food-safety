@@ -555,6 +555,40 @@ public final class JuiceGameTests {
                 .thenSucceed();
     }
 
+    @GameTest(template = "test_empty", timeoutTicks = 140)
+    public static void grapeJuiceTapBottling(GameTestHelper test) {
+        var level = test.getLevel();
+        var states = java.util.List.of(TavernJuice.MIXER.get(), TavernJuice.FILTER.get());
+        var checks = new java.util.ArrayList<Runnable>();
+        for (int i = 0; i < states.size(); i++) {
+            BlockPos machinePos = new BlockPos(2 + 3 * i, 3, 4);
+            BlockPos tap = machinePos.north();
+            test.setBlock(machinePos, states.get(i));
+            FluidMachineBlockEntity machine = test.getBlockEntity(machinePos);
+            machine.handler(Direction.SOUTH).fill(juice(250, FIRST), EXECUTE);
+            if (i == 0) machine.handler(Direction.SOUTH).fill(juice(250, SECOND), EXECUTE);
+            machine.process();
+            var output = machine.handler(Direction.NORTH);
+            int initialAmount = output.getFluidInTank(0).getAmount();
+            var makers = JuiceData.makers(output.getFluidInTank(0));
+            test.setBlock(tap.below(), ModBlocks.EMPTY_BOTTLE.get());
+            test.setBlock(tap, ModBlocks.TAP.get().defaultBlockState().setValue(TapBlock.FACING, Direction.NORTH));
+            test.setBlock(tap.east(), Blocks.REDSTONE_BLOCK);
+            checks.add(() -> {
+                var state = test.getBlockState(tap.below());
+                test.assertTrue(state.is(TavernJuice.JuiceBottle.GRAPE.block()), "tap fills placed juice bottle");
+                var pos = test.absolutePos(tap.below());
+                var drink = (DrinkBlockEntity) level.getBlockEntity(pos);
+                var drops = Block.getDrops(state, level, pos, drink);
+                test.assertValueEqual(drops.size(), 1, "one bottled juice");
+                test.assertTrue(java.util.Objects.equals(makers, drops.getFirst().get(JuiceData.component())),
+                        "bottled juice preserves the output shares");
+                test.assertValueEqual(output.getFluidInTank(0).getAmount(), initialAmount - 250, "exact bottle volume");
+            });
+        }
+        test.succeedWhen(() -> checks.forEach(Runnable::run));
+    }
+
     @GameTest(template = "test_empty")
     public static void kubejsIntegration(GameTestHelper test) {
         if (!ModList.get().isLoaded("kubejs")) {

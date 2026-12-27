@@ -4,5 +4,9 @@
   "block.tavern_juice_provenance.juice_filter": "果汁过滤器",
   "tooltip.tavern_juice_provenance.makers": "制作者",
   "tooltip.tavern_juice_provenance.share": "%1$s  %2$s%%",
-  "item.tavern_juice_provenance.maker_list": "完整制作者名单"
+  "item.tavern_juice_provenance.maker_list": "完整制作者名单",
+  "block.tavern_juice_provenance.grape_juice_bottle": "瓶装葡萄汁",
+  "block.tavern_juice_provenance.ice_grape_juice_bottle": "瓶装冰葡萄汁",
+  "block.tavern_juice_provenance.gold_grape_juice_bottle": "瓶装金葡萄汁",
+  "block.tavern_juice_provenance.green_grape_juice_bottle": "瓶装绿葡萄汁"
 }
