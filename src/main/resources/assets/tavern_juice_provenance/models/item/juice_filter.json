@@ -1,6 +1,3 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "tavern_juice_provenance:item/juice_filter"
-  }
+  "parent": "tavern_juice_provenance:block/juice_filter"
 }
