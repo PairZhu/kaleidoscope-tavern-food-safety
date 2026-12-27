@@ -16,7 +16,15 @@ public final class BuiltinBrewing {
     private BuiltinBrewing() {}
 
     public static boolean isUnmodified(ResourceLocation id, ResourceManager resources) {
-        if (!id.getNamespace().equals("kaleidoscope_tavern") || !id.getPath().startsWith("barrel/")) {
+        return isUnmodified(id, resources, "barrel/");
+    }
+
+    public static boolean isUnmodifiedShakerRecipe(ResourceLocation id, ResourceManager resources) {
+        return isUnmodified(id, resources, "shaker/");
+    }
+
+    private static boolean isUnmodified(ResourceLocation id, ResourceManager resources, String directory) {
+        if (!id.getNamespace().equals("kaleidoscope_tavern") || !id.getPath().startsWith(directory)) {
             return false;
         }
         String path = "recipe/" + id.getPath() + ".json";

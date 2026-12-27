@@ -5,10 +5,13 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "BarrelMixin",
+    "CocktailBlockMixin",
     "FluidBucketWrapperMixin",
     "JuiceFluidTypeMixin",
     "PressingTubBlockMixin",
-    "PressingTubMixin"
+    "PressingTubMixin",
+    "ShakerItemMixin",
+    "SignatureCocktailBlockMixin"
   ],
   "injectors": { "defaultRequire": 1 }
 }

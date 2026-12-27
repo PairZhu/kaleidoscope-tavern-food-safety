@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'dev.tavernjuice'
-version = '0.1.11'
+version = '0.1.12'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 def localSettings = new Properties()
@@ -76,6 +76,7 @@ tasks.named('processResources') {
     inputs.files(tavernJar)
     from({ zipTree(tavernJar.get()) }) {
         include 'data/kaleidoscope_tavern/recipe/barrel/*.json'
+        include 'data/kaleidoscope_tavern/recipe/shaker/*.json'
         into 'tavern_juice_provenance/builtin'
     }
 }

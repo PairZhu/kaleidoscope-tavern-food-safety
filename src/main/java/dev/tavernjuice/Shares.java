@@ -63,9 +63,21 @@ public record Shares(List<Maker> makers) {
         Map<String, Weight> weights = new HashMap<>();
         add(weights, first, firstAmount);
         add(weights, second, secondAmount);
+        return allocate(weights, (long) firstAmount + secondAmount, maxMakers);
+    }
+
+    public static Shares combineCocktail(Shares first, Shares second, Shares third, int maxMakers) {
+        Map<String, Weight> weights = new HashMap<>();
+        add(weights, first, 1);
+        add(weights, second, 1);
+        add(weights, third, 1);
+        return allocate(weights, 3, maxMakers);
+    }
+
+    private static Shares allocate(Map<String, Weight> weights, long volume, int maxMakers) {
+        if (weights.isEmpty()) return null;
         List<Weight> retained = new ArrayList<>(weights.values());
         long signedWeight = retained.stream().mapToLong(Weight::weight).sum();
-        long volume = (long) firstAmount + secondAmount;
         int signedParts = (int) ((signedWeight + volume / 2) / volume);
         retained.sort(Comparator.comparingLong(Weight::weight).reversed().thenComparing(weight -> weight.maker.key()));
         retained = retained.subList(0, Math.min(retained.size(), maxMakers));

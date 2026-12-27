@@ -1,11 +1,15 @@
 package dev.tavernjuice;
 
+import com.github.ysbbbbbb.kaleidoscopetavern.block.mixology.CocktailBlock;
+import com.github.ysbbbbbb.kaleidoscopetavern.block.mixology.SignatureCocktailBlock;
 import com.github.ysbbbbbb.kaleidoscopetavern.game.tap.TapBehaviorManager;
+import dev.tavernjuice.block.CocktailMakersBlockEntity;
 import dev.tavernjuice.block.FluidMachineBlock;
 import dev.tavernjuice.block.FluidMachineBlockEntity;
 import dev.tavernjuice.block.FluidMachineTapBehavior;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -13,6 +17,7 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.bus.api.IEventBus;
@@ -20,11 +25,13 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 import java.util.function.Supplier;
 
@@ -41,6 +48,8 @@ public final class TavernJuice {
             DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, ID);
     private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ID);
+    private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
+            DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, ID);
 
     public static final Supplier<FluidMachineBlock> MIXER = BLOCKS.register("juice_mixer",
             () -> new FluidMachineBlock(true, BlockBehaviour.Properties.of().strength(2.5F)));
@@ -52,6 +61,15 @@ public final class TavernJuice {
     public static final Supplier<DataComponentType<Shares>> MAKERS = COMPONENTS.register("makers",
             () -> DataComponentType.<Shares>builder().persistent(JuiceData.CODEC)
                     .networkSynchronized(ByteBufCodecs.fromCodec(JuiceData.CODEC)).build());
+    public static final Supplier<AttachmentType<Shares>> COCKTAIL_MAKERS = ATTACHMENTS.register("cocktail_makers",
+            () -> AttachmentType.<Shares>builder(() -> {
+                throw new IllegalStateException("Cocktail makers must be set explicitly");
+            }).serialize(JuiceData.CODEC).build());
+    public static final Supplier<BlockEntityType<CocktailMakersBlockEntity>> COCKTAIL =
+            BLOCK_ENTITIES.register("cocktail", () -> BlockEntityType.Builder.of(CocktailMakersBlockEntity::new,
+                    BuiltInRegistries.BLOCK.stream()
+                            .filter(block -> block instanceof CocktailBlock && !(block instanceof SignatureCocktailBlock))
+                            .toArray(Block[]::new)).build(null));
 
     public static final Supplier<RecipeSerializer<MakerListRecipe>> MAKER_LIST = RECIPES.register(
             "maker_list", () -> new SimpleCraftingRecipeSerializer<>(MakerListRecipe::new));
@@ -76,6 +94,7 @@ public final class TavernJuice {
         TABS.register(modBus);
         COMPONENTS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
+        ATTACHMENTS.register(modBus);
         modBus.addListener(TavernJuice::registerCapabilities);
         modBus.addListener(TavernJuice::registerTapBehaviors);
         NeoForge.EVENT_BUS.addListener(TavernJuice::addTooltip);

@@ -8,6 +8,7 @@ import com.github.ysbbbbbb.kaleidoscopetavern.init.ModBlocks;
 import com.github.ysbbbbbb.kaleidoscopetavern.init.ModFluids;
 import com.github.ysbbbbbb.kaleidoscopetavern.init.ModItems;
 import com.github.ysbbbbbb.kaleidoscopetavern.item.BottleBlockItem;
+import com.github.ysbbbbbb.kaleidoscopetavern.item.ShakerItem;
 import dev.tavernjuice.BuiltinBrewing;
 import dev.tavernjuice.JuiceData;
 import dev.tavernjuice.MakerListRecipe;
@@ -29,8 +30,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
@@ -40,6 +43,9 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.neoforged.fml.ModList;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidUtil;
@@ -59,6 +65,53 @@ public final class JuiceGameTests {
     private static final BlockPos MACHINE = new BlockPos(2, 2, 2);
     private static final Shares FIRST = Shares.individual(new UUID(0, 1), "Player");
     private static final Shares SECOND = Shares.individual(new UUID(0, 2), "Villager");
+
+    @GameTest(template = "test_empty")
+    public static void shakerMakers(GameTestHelper test) {
+        var level = test.getLevel();
+        var player = test.makeMockPlayer(GameType.SURVIVAL);
+        var shaker = new ItemStack(ModItems.SHAKER.get());
+        var ingredients = new ItemStackHandler(3);
+        String[] drinks = {"wine", "champagne", "brandy"};
+        for (int i = 0; i < drinks.length; i++) {
+            var stack = new ItemStack(BuiltInRegistries.ITEM.get(
+                    ResourceLocation.fromNamespaceAndPath("kaleidoscope_tavern", drinks[i])));
+            if (i < 2) stack.set(JuiceData.component(), FIRST);
+            ingredients.setStackInSlot(i, stack);
+        }
+        var shakerItem = (ShakerItem) shaker.getItem();
+        var expected = new Shares(List.of(new Shares.Maker(new UUID(0, 1), "Player", 666_667)));
+        BlockPos relative = new BlockPos(2, 2, 2);
+        BlockPos pos = test.absolutePos(relative);
+        for (int ticks : new int[]{30, 75, 90}) {
+            ShakerItem.setStorage(shaker, ingredients);
+            shakerItem.releaseUsing(shaker, level, player, shakerItem.getUseDuration(shaker, player) - ticks);
+            var result = ShakerItem.getResult(shaker);
+            test.assertValueEqual(result.get(JuiceData.component()), expected, "two signed wines out of three");
+            if (ticks == 90) {
+                test.assertValueEqual(BuiltInRegistries.ITEM.getKey(result.getItem()).getPath(),
+                        "allium_garden", "builtin shaker recipe");
+            }
+            test.setBlock(relative, ModBlocks.EMPTY_GLASSWARE.get());
+            player.setItemInHand(InteractionHand.MAIN_HAND, shaker);
+            shakerItem.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false)));
+            var state = level.getBlockState(pos);
+            var entity = level.getBlockEntity(pos);
+            test.assertTrue(entity != null, "poured glass stores data");
+            var saved = entity.saveWithoutMetadata(level.registryAccess());
+            level.removeBlockEntity(pos);
+            var restored = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(
+                    pos, state, entity.saveWithFullMetadata(level.registryAccess()), level.registryAccess());
+            test.assertTrue(restored != null, "poured glass reloads");
+            level.setBlockEntity(restored);
+            test.assertTrue(saved.contains("neoforge:attachments"), "maker shares persist to disk");
+            var drops = Block.getDrops(state, level, pos, restored);
+            test.assertTrue(drops.stream().anyMatch(drop -> drop.is(result.getItem())
+                    && expected.equals(drop.get(JuiceData.component()))), "poured cocktail retains makers");
+        }
+        test.succeed();
+    }
 
     @GameTest(template = "test_empty")
     public static void mixer(GameTestHelper test) {
