@@ -522,46 +522,36 @@ public final class JuiceGameTests {
     @GameTest(template = "test_empty", timeoutTicks = 140)
     public static void fluidMachineTaps(GameTestHelper test) {
         BlockPos mixerPos = new BlockPos(3, 3, 4);
-        BlockPos upperTap = mixerPos.north();
-        BlockPos filterPos = upperTap.below();
-        BlockPos lowerTap = filterPos.north();
-        BlockPos bucketPos = lowerTap.below();
+        BlockPos tapPos = mixerPos.north();
+        BlockPos below = tapPos.below();
+        BlockPos power = tapPos.east();
         test.setBlock(mixerPos, TavernJuice.MIXER.get());
-        test.setBlock(filterPos, TavernJuice.FILTER.get());
-        test.setBlock(upperTap, ModBlocks.TAP.get().defaultBlockState().setValue(TapBlock.FACING, Direction.NORTH));
-        test.setBlock(lowerTap, ModBlocks.TAP.get().defaultBlockState().setValue(TapBlock.FACING, Direction.NORTH));
+        test.setBlock(below, TavernJuice.FILTER.get());
+        test.setBlock(tapPos, ModBlocks.TAP.get().defaultBlockState().setValue(TapBlock.FACING, Direction.NORTH));
 
         FluidMachineBlockEntity mixer = test.getBlockEntity(mixerPos);
-        FluidMachineBlockEntity filter = test.getBlockEntity(filterPos);
-        var expected = Shares.combine(FIRST, 1000, SECOND, 1000, 16);
-        mixer.handler(Direction.SOUTH).fill(juice(1000, FIRST), EXECUTE);
-        mixer.handler(Direction.SOUTH).fill(juice(1000, SECOND), EXECUTE);
+        FluidMachineBlockEntity filter = test.getBlockEntity(below);
+        var input = mixer.handler(Direction.SOUTH);
+        var output = mixer.handler(Direction.NORTH);
+        input.fill(new FluidStack(Fluids.WATER, 1000), EXECUTE);
+        input.fill(new FluidStack(Fluids.WATER, 1000), EXECUTE);
         mixer.process();
-        test.setBlock(upperTap.east(), Blocks.REDSTONE_BLOCK);
+        test.assertValueEqual(output.getFluidInTank(0).getAmount(), 2000, "initial machine output");
+        test.setBlock(power, Blocks.REDSTONE_BLOCK);
 
         test.startSequence()
-                .thenWaitUntil(() -> test.assertValueEqual(filter.handler(Direction.NORTH).getFluidInTank(0).getAmount(),
-                        1000, "mixer tap filled the machine below"))
-                .thenExecute(() -> {
-                    var remaining = mixer.handler(Direction.NORTH).getFluidInTank(0);
-                    test.assertValueEqual(remaining.getAmount(), 1000, "one bucket drawn");
-                    test.assertValueEqual(JuiceData.makers(remaining), expected, "mixer retains its maker shares");
-                    var pos = test.absolutePos(bucketPos);
-                    var bucket = new ItemEntity(test.getLevel(), pos.getX() + 0.5, pos.getY() + 0.25,
-                            pos.getZ() + 0.5, new ItemStack(Items.BUCKET));
-                    bucket.setNoGravity(true);
-                    bucket.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
-                    test.getLevel().addFreshEntity(bucket);
-                    test.setBlock(lowerTap.east(), Blocks.REDSTONE_BLOCK);
+                .thenExecuteAfter(45, () -> {
+                    test.assertTrue(filter.handler(Direction.NORTH).getFluidInTank(0).isEmpty(),
+                            "tank under the tap receives nothing");
+                    test.assertValueEqual(output.getFluidInTank(0).getAmount(), 2000, "no liquid consumed");
+                    test.setBlock(power, Blocks.AIR);
+                    test.setBlock(below, ModBlocks.EMPTY_BOTTLE.get());
                 })
-                .thenWaitUntil(() -> {
-                    var pos = test.absolutePos(bucketPos);
-                    var items = test.getLevel().getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(pos),
-                            entity -> entity.getItem().is(ModItems.GRAPE_BUCKET.get()));
-                    test.assertValueEqual(items.size(), 1, "filter tap filled an empty bucket");
-                    test.assertFalse(items.getFirst().getItem().has(JuiceData.component()), "filtered bucket is unsigned");
-                    test.assertTrue(filter.handler(Direction.NORTH).getFluidInTank(0).isEmpty(), "filter output drained");
-                })
+                .thenExecuteAfter(2, () -> test.setBlock(power, Blocks.REDSTONE_BLOCK))
+                .thenWaitUntil(() -> test.assertTrue(test.getBlockState(below).is(ModBlocks.WATER_BOTTLE.get()),
+                        "tap uses Tavern's bottle filling"))
+                .thenExecute(() -> test.assertValueEqual(output.getFluidInTank(0).getAmount(), 1750,
+                        "one bottle drawn from the machine output"))
                 .thenSucceed();
     }
 
