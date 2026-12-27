@@ -8,5 +8,10 @@
   "block.tavern_juice_provenance.grape_juice_bottle": "Bottle of Grape Juice",
   "block.tavern_juice_provenance.ice_grape_juice_bottle": "Bottle of Ice Grape Juice",
   "block.tavern_juice_provenance.gold_grape_juice_bottle": "Bottle of Golden Grape Juice",
-  "block.tavern_juice_provenance.green_grape_juice_bottle": "Bottle of Green Grape Juice"
+  "block.tavern_juice_provenance.green_grape_juice_bottle": "Bottle of Green Grape Juice",
+  "jei.tavern_juice_provenance.mix_input": "Same fluid and other components",
+  "jei.tavern_juice_provenance.mix_output": "Combines maker shares",
+  "jei.tavern_juice_provenance.filter_output": "Removes maker shares",
+  "jei.tavern_juice_provenance.default_batch": "Default mixing unit",
+  "jei.tavern_juice_provenance.filter_example": "Example transfer"
 }

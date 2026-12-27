@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'dev.tavernjuice'
-version = '0.1.15'
+version = '0.1.16'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 def localSettings = new Properties()
@@ -17,7 +17,17 @@ def gameModsDir = providers.gradleProperty('gameModsDir')
         .orElse(providers.provider { localSettings.getProperty('gameModsDir') })
         .map { file(it) }
 def tavernJar = providers.gradleProperty('tavernJar').map { file(it) }
-        .orElse(gameModsDir.map { new File(it, 'kaleidoscopetavern-1.2.0-neoforge+mc1.21.1.jar') })
+        .orElse(gameModsDir.map { mods ->
+            def candidates = mods.listFiles()?.findAll { candidate ->
+                candidate.isFile() && candidate.name ==~ /kaleidoscopetavern-1\.2\.\d+-neoforge\+mc1\.21\.1\.jar/
+            } ?: []
+            if (candidates.size() > 1) {
+                throw new GradleException('Multiple Tavern 1.2.x JARs found. Select one with -PtavernJar=<path>.')
+            }
+            candidates ? candidates.first() : null
+        })
+def jeiJar = providers.gradleProperty('jeiJar').map { file(it) }
+        .orElse(gameModsDir.map { new File(it, 'jei-1.21.1-neoforge-19.57.0.451.jar') })
 def kubejsJar = providers.gradleProperty('kubejsJar').map { file(it) }
         .orElse(gameModsDir.map { new File(it, 'kubejs-neoforge-2101.7.2-build.368.jar') })
 def rhinoJar = providers.gradleProperty('rhinoJar').map { file(it) }
@@ -57,7 +67,7 @@ configurations {
 
 dependencies {
     implementation files(tavernJar)
-    compileOnly files(kubejsJar, rhinoJar)
+    compileOnly files(kubejsJar, rhinoJar, jeiJar)
     gameTestImplementation sourceSets.main.output
     runtimeOnly files(createTestJars.orElse([]))
 }
@@ -65,24 +75,28 @@ dependencies {
 def requireTavern = tasks.register('requireTavern') {
     doLast {
         if (!tavernJar.isPresent() || !tavernJar.get().isFile()) {
-            throw new GradleException('Pass -PtavernJar=<path to Kaleidoscope Tavern 1.2.0 for NeoForge 1.21.1>.')
+            throw new GradleException('Pass -PtavernJar=<path to Kaleidoscope Tavern 1.2.x for NeoForge 1.21.1>.')
         }
         def metadata = zipTree(tavernJar.get()).matching { include 'META-INF/neoforge.mods.toml' }.singleFile.text
-        if (!metadata.contains('modId = "kaleidoscope_tavern"') ||
-                !metadata.contains('version = "1.2.0-neoforge+mc1.21.1"')) {
-            throw new GradleException('The Tavern JAR must be version 1.2.0-neoforge+mc1.21.1.')
+        if (!(metadata =~ /(?m)^\s*modId\s*=\s*"kaleidoscope_tavern"\s*$/) ||
+                !(metadata =~ /(?m)^\s*version\s*=\s*"1\.2\.\d+(?:-neoforge\+mc1\.21\.1)?"\s*$/)) {
+            throw new GradleException('Use a Kaleidoscope Tavern 1.2.x NeoForge JAR for Minecraft 1.21.1.')
+        }
+    }
+}
+def requireJei = tasks.register('requireJei') {
+    doLast {
+        if (!jeiJar.isPresent() || !jeiJar.get().isFile()) {
+            throw new GradleException('Pass -PjeiJar=<path to a JEI 19.57 NeoForge JAR for Minecraft 1.21.1>.')
         }
     }
 }
 
-tasks.named('compileJava') { dependsOn requireTavern }
+tasks.named('compileJava') { dependsOn requireTavern, requireJei }
 tasks.named('processResources') {
-    dependsOn requireTavern
-    inputs.files(tavernJar)
-    from({ zipTree(tavernJar.get()) }) {
-        include 'data/kaleidoscope_tavern/recipe/barrel/*.json'
-        include 'data/kaleidoscope_tavern/recipe/shaker/*.json'
-        into 'tavern_juice_provenance/builtin'
+    inputs.property 'modVersion', project.version.toString()
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand(modVersion: project.version.toString())
     }
 }
 

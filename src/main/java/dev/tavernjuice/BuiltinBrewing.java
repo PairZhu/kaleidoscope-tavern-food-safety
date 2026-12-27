@@ -5,11 +5,10 @@ import com.google.gson.JsonParser;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
+import net.neoforged.fml.ModList;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Optional;
 
 public final class BuiltinBrewing {
@@ -31,14 +30,15 @@ public final class BuiltinBrewing {
         Optional<Resource> active = resources.getResource(id.withPath(path));
         if (active.isEmpty()) return false;
 
-        String bundled = "/tavern_juice_provenance/builtin/data/" + id.getNamespace() + "/" + path;
-        try (InputStream original = TavernJuice.class.getResourceAsStream(bundled)) {
-            if (original == null) return false;
-            try (var liveReader = active.get().openAsReader();
-                 var originalReader = new InputStreamReader(original, StandardCharsets.UTF_8)) {
-                JsonElement expected = JsonParser.parseReader(originalReader);
-                return expected.equals(JsonParser.parseReader(liveReader));
-            }
+        var mod = ModList.get().getModFileById(id.getNamespace());
+        if (mod == null) return false;
+        var original = mod.getFile().findResource("data", id.getNamespace(), path);
+        if (!Files.isRegularFile(original)) return false;
+
+        try (var originalReader = Files.newBufferedReader(original);
+             var liveReader = active.get().openAsReader()) {
+            JsonElement expected = JsonParser.parseReader(originalReader);
+            return expected.equals(JsonParser.parseReader(liveReader));
         } catch (IOException | com.google.gson.JsonParseException exception) {
             return false;
         }

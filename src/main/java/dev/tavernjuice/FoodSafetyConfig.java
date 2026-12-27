@@ -4,6 +4,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 
 public final class FoodSafetyConfig {
     public static final String FILE_NAME = "kaleidoscope-tavern-food-safety-common.toml";
+    public static final int DEFAULT_MIX_UNIT = 250;
     public static final int DEFAULT_MAX_MAKERS = 16;
 
     public static final ModConfigSpec SPEC;
@@ -21,7 +22,7 @@ public final class FoodSafetyConfig {
         builder.pop();
         builder.push("mixer");
         MIX_UNIT = builder.comment("Millibuckets taken from each input per mixing unit. Each unit yields twice this amount.")
-                .defineInRange("unitMillibuckets", 250, 1, 1000);
+                .defineInRange("unitMillibuckets", DEFAULT_MIX_UNIT, 1, 1000);
         builder.pop();
         SPEC = builder.build();
     }
