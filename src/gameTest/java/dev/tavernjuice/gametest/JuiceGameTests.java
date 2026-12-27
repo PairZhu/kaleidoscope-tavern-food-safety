@@ -53,8 +53,8 @@ import static net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction
 @PrefixGameTestTemplate(false)
 public final class JuiceGameTests {
     private static final BlockPos MACHINE = new BlockPos(2, 2, 2);
-    private static final Shares FIRST = Shares.player(new UUID(0, 1), "Player");
-    private static final Shares SECOND = Shares.player(new UUID(0, 2), "Villager");
+    private static final Shares FIRST = Shares.individual(new UUID(0, 1), "Player");
+    private static final Shares SECOND = Shares.individual(new UUID(0, 2), "Villager");
 
     @GameTest(template = "test_empty")
     public static void mixer(GameTestHelper test) {
@@ -368,6 +368,31 @@ public final class JuiceGameTests {
             test.assertValueEqual(filled.getResult().get(JuiceData.component()), shares, "pumped bucket provenance");
             test.assertTrue(barrel.addFluid(player, filled.getResult()), "Tavern refused mixed juice bucket");
         }
+    }
+
+    @GameTest(template = "test_empty")
+    public static void maidPressing(GameTestHelper test) {
+        if (!ModList.get().isLoaded("touhou_little_maid")) {
+            test.succeed();
+            return;
+        }
+        var maidId = ResourceLocation.fromNamespaceAndPath("touhou_little_maid", "maid");
+        var maidType = BuiltInRegistries.ENTITY_TYPE.getOptional(maidId).orElseThrow();
+        var first = (net.minecraft.world.entity.LivingEntity) test.spawn(maidType, 3, 2, 3);
+        var second = (net.minecraft.world.entity.LivingEntity) test.spawn(maidType, 4, 2, 3);
+        first.setCustomName(Component.literal("Reimu"));
+        second.setCustomName(Component.literal("Marisa"));
+
+        test.setBlock(MACHINE, ModBlocks.PRESSING_TUB.get());
+        PressingTubBlockEntity tub = test.getBlockEntity(MACHINE);
+        tub.addIngredient(new ItemStack(ModItems.GRAPE.get(), 3));
+        test.assertTrue(tub.press(first, 1) && tub.press(second, 1) && tub.press(first, 1),
+                "named maids can press grapes");
+        var makers = JuiceData.makers(tub.getFluid().getFluid()).makers();
+        test.assertValueEqual(makers.size(), 2, "one maker per maid");
+        test.assertTrue(makers.contains(new Shares.Maker(first.getUUID(), "Reimu", 666_667)), "first maid");
+        test.assertTrue(makers.contains(new Shares.Maker(second.getUUID(), "Marisa", 333_333)), "second maid");
+        test.succeed();
     }
 
     private static void assertParts(GameTestHelper test, FluidStack fluid, List<Integer> expected) {

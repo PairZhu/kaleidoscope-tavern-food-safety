@@ -6,6 +6,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import dev.tavernjuice.JuiceData;
 import dev.tavernjuice.Shares;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -19,6 +20,9 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(value = PressingTubBlockEntity.class, remap = false)
 abstract class PressingTubMixin {
+    @Unique
+    private static final ResourceLocation TAVERN_JUICE_MAID = ResourceLocation.fromNamespaceAndPath(
+            "touhou_little_maid", "maid");
     @Unique
     private LivingEntity tavernJuice$presser;
 
@@ -49,14 +53,23 @@ abstract class PressingTubMixin {
             FluidStack addition = incoming.copyWithAmount(accepted);
             LivingEntity presser = tavernJuice$presser;
             if (presser != null && presser.getItemBySlot(EquipmentSlot.FEET).isEmpty()) {
-                Shares maker = presser instanceof Player player
-                        ? Shares.player(player.getUUID(), player.getGameProfile().getName())
-                        : Shares.entity(BuiltInRegistries.ENTITY_TYPE.getKey(presser.getType()).toString());
-                addition.set(JuiceData.component(), maker);
+                addition.set(JuiceData.component(), tavernJuice$maker(presser));
             }
             tank.setFluid(JuiceData.mix(tank.getFluid(), addition));
             ((PressingTubBlockEntity) (Object) this).refresh();
         }
         return accepted;
+    }
+
+    @Unique
+    private static Shares tavernJuice$maker(LivingEntity presser) {
+        if (presser instanceof Player player) {
+            return Shares.individual(player.getUUID(), player.getGameProfile().getName());
+        }
+        ResourceLocation type = BuiltInRegistries.ENTITY_TYPE.getKey(presser.getType());
+        if (TAVERN_JUICE_MAID.equals(type)) {
+            return Shares.individual(presser.getUUID(), presser.getName().getString());
+        }
+        return Shares.entity(type.toString());
     }
 }

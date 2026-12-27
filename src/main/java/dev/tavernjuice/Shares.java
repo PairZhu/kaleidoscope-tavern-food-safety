@@ -40,8 +40,10 @@ public record Shares(List<Maker> makers) {
         }
     }
 
-    public static Shares player(UUID id, String name) {
-        return new Shares(List.of(new Maker(id, name, SCALE)));
+    public static Shares individual(UUID id, String name) {
+        int end = Math.min(name.length(), 256);
+        if (end < name.length() && Character.isHighSurrogate(name.charAt(end - 1))) end--;
+        return new Shares(List.of(new Maker(id, name.substring(0, end), SCALE)));
     }
 
     public static Shares entity(String entityType) {
