@@ -1,0 +1,83 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.141'
+}
+
+group = 'dev.tavernjuice'
+version = '0.1.0'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+def tavernJar = providers.gradleProperty('tavernJar').map { file(it) }
+def createTestJars = providers.gradleProperty('createTestJars')
+        .map { paths -> paths.split(java.util.regex.Pattern.quote(File.pathSeparator)).collect { file(it) } }
+
+sourceSets {
+    gameTest
+}
+
+neoForge {
+    version = providers.gradleProperty('neo_version').get()
+    addModdingDependenciesTo sourceSets.gameTest
+    mods {
+        tavern_juice_provenance { sourceSet sourceSets.main }
+        tavern_juice_provenance_tests { sourceSet sourceSets.gameTest }
+    }
+    runs {
+        client {
+            client()
+            loadedMods = [mods.tavern_juice_provenance]
+        }
+        gameTestServer {
+            type = 'gameTestServer'
+            loadedMods = [mods.tavern_juice_provenance, mods.tavern_juice_provenance_tests]
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'tavern_juice_provenance'
+            systemProperty 'tavern_juice_provenance.testCreate', createTestJars.isPresent().toString()
+            gameDirectory = file('run-gametest')
+        }
+    }
+}
+
+configurations {
+    gameTestImplementation.extendsFrom(implementation)
+}
+
+dependencies {
+    implementation files(tavernJar)
+    gameTestImplementation sourceSets.main.output
+    runtimeOnly files(createTestJars.orElse([]))
+}
+
+def requireTavern = tasks.register('requireTavern') {
+    doLast {
+        if (!tavernJar.isPresent() || !tavernJar.get().isFile()) {
+            throw new GradleException('Pass -PtavernJar=<path to Kaleidoscope Tavern 1.2.0 for NeoForge 1.21.1>.')
+        }
+        def metadata = zipTree(tavernJar.get()).matching { include 'META-INF/neoforge.mods.toml' }.singleFile.text
+        if (!metadata.contains('modId = "kaleidoscope_tavern"') ||
+                !metadata.contains('version = "1.2.0-neoforge+mc1.21.1"')) {
+            throw new GradleException('The Tavern JAR must be version 1.2.0-neoforge+mc1.21.1.')
+        }
+    }
+}
+
+tasks.named('compileJava') { dependsOn requireTavern }
+tasks.named('processResources') {
+    dependsOn requireTavern
+    inputs.files(tavernJar)
+    from({ zipTree(tavernJar.get()) }) {
+        include 'data/kaleidoscope_tavern/recipe/barrel/*.json'
+        into 'tavern_juice_provenance/builtin'
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.register('checkShares', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.tavernjuice.SharesCheck'
+}
+tasks.named('test') { enabled = false }
+tasks.named('check') { dependsOn 'checkShares' }

@@ -1,0 +1,33 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="tavern_juice_provenance"
+version="0.1.0"
+displayName="Tavern Juice Provenance"
+description="Tracks who pressed grape juice and adds dedicated fluid blending and filtering."
+
+[[mixins]]
+config="tavern_juice_provenance.mixins.json"
+
+[[dependencies.tavern_juice_provenance]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.248,21.2)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.tavern_juice_provenance]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.21.2)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.tavern_juice_provenance]]
+modId="kaleidoscope_tavern"
+type="required"
+versionRange="[1.2.0-neoforge+mc1.21.1]"
+ordering="AFTER"
+side="BOTH"

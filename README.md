@@ -1,0 +1,20 @@
+# Tavern 葡萄汁制作者
+
+适用于 Minecraft 1.21.1、NeoForge 21.1.248 和 Kaleidoscope Tavern 1.2.0。
+
+果盆按实际产汁量记录赤脚踩踏者。脚部装备槽有物品的实体仍可压榨，产生的汁计入总量。桶和成品酒的提示显示有署名的制作者及其占比。每批最多保留 16 人。
+
+- 果汁混合器使用铁锭、铜锭和桶合成。两个输入罐各满 1,000 mB 后，相容的流体会合成 2,000 mB。深色正面只出液，其余面可进液和取回输入罐里的液体。
+- 果汁过滤器使用铁锭、木炭和桶合成。其余面进液，深色正面输出等量去掉署名的流体。
+- Tavern 酿酒桶装满 4,000 mB 后关盖发酵。两批署名和比例相同的混合产物可以装进同一个酿酒桶。Create 可以给混合器供液，酿酒桶使用 Tavern 自己的桶交互进液。
+
+## 本地构建
+
+需要 Java 21。把下面的 JAR 参数换成本机游戏中的路径。从本项目目录运行命令。
+
+```powershell
+.\gradlew.bat build "-PtavernJar=D:/path/to/kaleidoscopetavern-1.2.0-neoforge+mc1.21.1.jar"
+.\gradlew.bat runGameTestServer "-PtavernJar=D:/path/to/kaleidoscopetavern-1.2.0-neoforge+mc1.21.1.jar" "-PcreateTestJars=D:/path/to/create-1.21.1-6.0.10.jar"
+```
+
+发布 JAR 位于 `build/libs`。测试服保存在 `run-gametest`，默认开发客户端保存在 `run`。可选的 `createTestJars` 参数用于验证机械动力双支路。未传入该参数时会跳过这项管道联调。

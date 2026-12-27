@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "tavern_juice_provenance:block/juice_mixer",
+    "side": "tavern_juice_provenance:block/juice_mixer",
+    "front": "tavern_juice_provenance:block/juice_mixer_front"
+  }
+}

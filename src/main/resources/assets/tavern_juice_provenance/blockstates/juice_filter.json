@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "tavern_juice_provenance:block/juice_filter"
+    },
+    "facing=east": {
+      "model": "tavern_juice_provenance:block/juice_filter",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "tavern_juice_provenance:block/juice_filter",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "tavern_juice_provenance:block/juice_filter",
+      "y": 270
+    }
+  }
+}

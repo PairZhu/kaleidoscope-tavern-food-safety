@@ -1,0 +1,72 @@
+package dev.tavernjuice;
+
+import dev.tavernjuice.block.FluidMachineBlock;
+import dev.tavernjuice.block.FluidMachineBlockEntity;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+import java.math.BigDecimal;
+import java.util.Comparator;
+import java.util.function.Supplier;
+
+@Mod(TavernJuice.ID)
+public final class TavernJuice {
+    public static final String ID = "tavern_juice_provenance";
+    private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ID);
+    private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ID);
+    private static final DeferredRegister<DataComponentType<?>> COMPONENTS =
+            DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, ID);
+    private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ID);
+
+    public static final Supplier<FluidMachineBlock> MIXER = BLOCKS.register("juice_mixer",
+            () -> new FluidMachineBlock(true, BlockBehaviour.Properties.of().strength(2)));
+    public static final Supplier<FluidMachineBlock> FILTER = BLOCKS.register("juice_filter",
+            () -> new FluidMachineBlock(false, BlockBehaviour.Properties.of().strength(2)));
+    public static final Supplier<BlockEntityType<FluidMachineBlockEntity>> MACHINE = BLOCK_ENTITIES.register(
+            "fluid_machine", () -> BlockEntityType.Builder.of(FluidMachineBlockEntity::new,
+                    MIXER.get(), FILTER.get()).build(null));
+    public static final Supplier<DataComponentType<Shares>> MAKERS = COMPONENTS.register("makers",
+            () -> DataComponentType.<Shares>builder().persistent(JuiceData.CODEC)
+                    .networkSynchronized(ByteBufCodecs.fromCodec(JuiceData.CODEC)).build());
+
+    public TavernJuice(IEventBus modBus) {
+        ITEMS.registerSimpleBlockItem("juice_mixer", MIXER);
+        ITEMS.registerSimpleBlockItem("juice_filter", FILTER);
+        BLOCKS.register(modBus);
+        ITEMS.register(modBus);
+        COMPONENTS.register(modBus);
+        BLOCK_ENTITIES.register(modBus);
+        modBus.addListener(TavernJuice::registerCapabilities);
+        NeoForge.EVENT_BUS.addListener(TavernJuice::addTooltip);
+    }
+
+    private static void registerCapabilities(RegisterCapabilitiesEvent event) {
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, MACHINE.get(), FluidMachineBlockEntity::handler);
+    }
+
+    private static void addTooltip(ItemTooltipEvent event) {
+        Shares shares = event.getItemStack().get(MAKERS.get());
+        if (shares == null) return;
+        event.getToolTip().add(Component.translatable("tooltip.tavern_juice_provenance.makers")
+                .withStyle(ChatFormatting.GRAY));
+        shares.makers().stream()
+                .sorted(Comparator.comparingInt(Shares.Maker::parts).reversed().thenComparing(Shares.Maker::id))
+                .forEach(maker -> event.getToolTip().add(Component.translatable(
+                        "tooltip.tavern_juice_provenance.share", maker.name(),
+                        BigDecimal.valueOf(maker.parts(), 4).stripTrailingZeros().toPlainString())
+                        .withStyle(ChatFormatting.GRAY)));
+    }
+}

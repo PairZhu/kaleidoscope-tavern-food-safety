@@ -1,0 +1,346 @@
+package dev.tavernjuice.gametest;
+
+import com.github.ysbbbbbb.kaleidoscopetavern.blockentity.brew.BarrelBlockEntity;
+import com.github.ysbbbbbb.kaleidoscopetavern.blockentity.brew.DrinkBlockEntity;
+import com.github.ysbbbbbb.kaleidoscopetavern.blockentity.brew.PressingTubBlockEntity;
+import com.github.ysbbbbbb.kaleidoscopetavern.init.ModBlocks;
+import com.github.ysbbbbbb.kaleidoscopetavern.init.ModFluids;
+import com.github.ysbbbbbb.kaleidoscopetavern.init.ModItems;
+import com.github.ysbbbbbb.kaleidoscopetavern.item.BottleBlockItem;
+import dev.tavernjuice.BuiltinBrewing;
+import dev.tavernjuice.JuiceData;
+import dev.tavernjuice.Shares;
+import dev.tavernjuice.TavernJuice;
+import dev.tavernjuice.block.FluidMachineBlockEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.neoforged.fml.ModList;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.FluidUtil;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.List;
+import java.util.UUID;
+
+import static net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE;
+import static net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE;
+
+@GameTestHolder(TavernJuice.ID)
+@PrefixGameTestTemplate(false)
+public final class JuiceGameTests {
+    private static final BlockPos MACHINE = new BlockPos(2, 2, 2);
+    private static final Shares FIRST = Shares.single(new UUID(0, 1), "Player");
+    private static final Shares SECOND = Shares.single(new UUID(0, 2), "Villager");
+
+    @GameTest(template = "test_empty")
+    public static void mixer(GameTestHelper test) {
+        test.setBlock(MACHINE, TavernJuice.MIXER.get());
+        FluidMachineBlockEntity machine = test.getBlockEntity(MACHINE);
+        var input = port(test, Direction.SOUTH);
+        var output = port(test, Direction.NORTH);
+        test.assertValueEqual(input.getTanks(), 2, "input tanks");
+        test.assertValueEqual(output.getTanks(), 1, "output tanks");
+        test.assertValueEqual(output.fill(juice(1000, FIRST), EXECUTE), 0, "front fill blocked");
+        test.assertValueEqual(input.fill(juice(999, FIRST), SIMULATE), 999, "simulated fill");
+        test.assertTrue(input.getFluidInTank(0).isEmpty(), "simulation filled an input");
+        input.fill(juice(999, FIRST), EXECUTE);
+        input.fill(juice(1000, SECOND), EXECUTE);
+        machine.process();
+        test.assertTrue(output.drain(1000, SIMULATE).isEmpty(), "a partial batch mixed");
+        test.assertValueEqual(input.drain(2000, SIMULATE).getAmount(), 999, "first input extraction");
+        test.assertValueEqual(input.drain(juice(1000, SECOND), SIMULATE).getAmount(), 1000, "typed input extraction");
+        input.fill(juice(1, FIRST), EXECUTE);
+        machine.process();
+        test.assertTrue(input.getFluidInTank(0).isEmpty() && input.getFluidInTank(1).isEmpty(), "inputs not consumed");
+        FluidStack merged = output.getFluidInTank(0);
+        test.assertValueEqual(merged.getAmount(), 2000, "merged volume");
+        test.assertValueEqual(JuiceData.makers(merged), Shares.combine(FIRST, 1000, SECOND, 1000), "merged provenance");
+
+        input.fill(juice(1000, FIRST), EXECUTE);
+        input.fill(juice(1000, SECOND), EXECUTE);
+        var registries = test.getLevel().registryAccess();
+        CompoundTag saved = machine.saveWithoutMetadata(registries);
+        FluidMachineBlockEntity restored = new FluidMachineBlockEntity(machine.getBlockPos(), machine.getBlockState());
+        restored.loadWithComponents(saved, registries);
+        var restoredOutput = restored.handler(Direction.NORTH);
+        var restoredInput = restored.handler(Direction.SOUTH);
+        test.assertValueEqual(JuiceData.makers(restoredOutput.drain(700, EXECUTE)), JuiceData.makers(merged), "partial extraction");
+        restored.process();
+        test.assertValueEqual(restoredOutput.getFluidInTank(0).getAmount(), 1300, "remaining output");
+        test.assertValueEqual(restoredInput.getFluidInTank(1).getAmount(), 1000, "blocked batch kept");
+        restoredOutput.drain(1300, EXECUTE);
+        restored.process();
+        test.assertValueEqual(restoredOutput.getFluidInTank(0).getAmount(), 2000, "second batch");
+
+        output.drain(2000, EXECUTE);
+        input.drain(1000, EXECUTE);
+        input.drain(1000, EXECUTE);
+        input.fill(juice(1000, FIRST), EXECUTE);
+        input.fill(new FluidStack(Fluids.WATER, 1000), EXECUTE);
+        machine.process();
+        test.assertTrue(output.getFluidInTank(0).isEmpty(), "different fluids mixed");
+        input.drain(new FluidStack(Fluids.WATER, 1000), EXECUTE);
+        FluidStack custom = juice(1000, SECOND);
+        custom.set(DataComponents.CUSTOM_NAME, Component.literal("Other component"));
+        input.fill(custom, EXECUTE);
+        machine.process();
+        test.assertTrue(output.getFluidInTank(0).isEmpty(), "different components mixed");
+        test.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void filter(GameTestHelper test) {
+        test.setBlock(MACHINE, TavernJuice.FILTER.get());
+        FluidMachineBlockEntity machine = test.getBlockEntity(MACHINE);
+        var input = port(test, Direction.UP);
+        var output = port(test, Direction.NORTH);
+        var name = Component.literal("Keep this component");
+        var marked = juice(1000, FIRST);
+        marked.set(DataComponents.CUSTOM_NAME, name);
+        input.fill(marked, EXECUTE);
+        test.assertTrue(input.drain(1000, EXECUTE).isEmpty(), "unfiltered input can be drawn");
+        machine.process();
+        test.assertValueEqual(output.getFluidInTank(0).getComponents().get(DataComponents.CUSTOM_NAME), name, "other component");
+        test.assertTrue(JuiceData.makers(output.getFluidInTank(0)) == null, "filter left provenance");
+        input.fill(marked, EXECUTE);
+        output.drain(400, EXECUTE);
+        machine.process();
+        test.assertValueEqual(input.getFluidInTank(0).getAmount(), 600, "pending fluid");
+        test.assertValueEqual(output.getFluidInTank(0).getAmount(), 1000, "filtered fluid");
+        output.drain(1000, EXECUTE);
+        machine.process();
+        output.drain(600, EXECUTE);
+        input.fill(new FluidStack(Fluids.WATER, 1000), EXECUTE);
+        machine.process();
+        test.assertTrue(output.getFluidInTank(0).is(Fluids.WATER), "ordinary fluid was not filtered");
+        test.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void pressingAndBuckets(GameTestHelper test) {
+        test.setBlock(MACHINE, ModBlocks.PRESSING_TUB.get());
+        PressingTubBlockEntity tub = test.getBlockEntity(MACHINE);
+        var player = test.makeMockPlayer(GameType.SURVIVAL);
+        var villager = test.spawnWithNoFreeWill(EntityType.VILLAGER, 3, 2, 3);
+        tub.addIngredient(new ItemStack(ModItems.GRAPE.get(), 8));
+        test.assertTrue(tub.press(player, 1) && tub.press(player, 1), "player press failed");
+        test.assertTrue(tub.press(villager, 1) && tub.press(villager, 1), "villager press failed");
+        assertParts(test, tub.getFluid().getFluid(), List.of(500_000, 500_000));
+        villager.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+        for (int i = 0; i < 4; i++) test.assertTrue(tub.press(villager, 1), "press with boots failed");
+        assertParts(test, tub.getFluid().getFluid(), List.of(250_000, 250_000));
+
+        var signed = JuiceData.makers(tub.getFluid().getFluid());
+        var filled = FluidUtil.tryFillContainer(new ItemStack(Items.BUCKET), tub.getFluid(), 1000, null, true);
+        test.assertTrue(filled.isSuccess(), "normal bucket fill failed");
+        test.assertValueEqual(filled.getResult().get(JuiceData.component()), signed, "normal bucket provenance");
+
+        test.setBlock(new BlockPos(3, 2, 2), ModBlocks.BARREL.get());
+        BarrelBlockEntity barrel = test.getBlockEntity(new BlockPos(3, 2, 2));
+        var emptied = FluidUtil.tryEmptyContainer(filled.getResult(), barrel.getFluid(), 1000, null, true);
+        test.assertTrue(emptied.isSuccess(), "bucket empty failed");
+        test.assertValueEqual(JuiceData.makers(barrel.getFluid().getFluid()), signed, "bucket transfer");
+
+        tub.addIngredient(new ItemStack(ModItems.GRAPE.get(), 8));
+        for (int i = 0; i < 8; i++) test.assertTrue(tub.press(villager, 1), "unsigned press failed");
+        test.assertTrue(JuiceData.makers(tub.getFluid().getFluid()) == null, "all-boots juice was signed");
+        tub.getFluid().setFluid(juice(1000, FIRST));
+        ItemStack pickup = ((net.minecraft.world.level.block.BucketPickup) ModBlocks.PRESSING_TUB.get())
+                .pickupBlock(player, test.getLevel(),
+                test.absolutePos(MACHINE), tub.getBlockState());
+        test.assertValueEqual(pickup.get(JuiceData.component()), FIRST, "direct pickup provenance");
+        test.assertTrue(tub.getFluid().isEmpty(), "pickup did not drain tub");
+        test.succeed();
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 130)
+    public static void brewing(GameTestHelper test) {
+        var signedPos = new BlockPos(1, 3, 2);
+        var plainPos = new BlockPos(4, 3, 2);
+        test.setBlock(signedPos, ModBlocks.BARREL.get());
+        test.setBlock(plainPos, ModBlocks.BARREL.get());
+        BarrelBlockEntity signed = test.getBlockEntity(signedPos);
+        BarrelBlockEntity plain = test.getBlockEntity(plainPos);
+        var half = Shares.combine(FIRST, 1000, SECOND, 1000);
+        for (int i = 0; i < 2; i++) {
+            test.assertValueEqual(signed.getFluid().fill(juice(2000, half), EXECUTE), 2000, "brew batch fill");
+        }
+        plain.getFluid().fill(juice(4000, null), EXECUTE);
+        signed.closeLid(null);
+        plain.closeLid(null);
+        test.succeedWhen(() -> {
+            test.assertTrue(signed.isBrewing() && plain.isBrewing(), "barrels have not started brewing");
+            var recipes = test.getLevel().getServer().getResourceManager();
+            test.assertTrue(BuiltinBrewing.isUnmodified(ResourceLocation.fromNamespaceAndPath(
+                    "kaleidoscope_tavern", "barrel/wine"), recipes), "bundled wine recipe mismatch");
+            test.assertFalse(BuiltinBrewing.isUnmodified(ResourceLocation.fromNamespaceAndPath(
+                    "kaleidoscope_tavern", "barrel/absent"), recipes), "non-bundled recipe accepted");
+            test.assertValueEqual(signed.getOutput().getStackInSlot(0).get(JuiceData.component()), half, "brewed provenance");
+            test.assertTrue(!plain.getOutput().getStackInSlot(0).has(JuiceData.component()), "unsigned wine was signed");
+
+            signed.getOutput().getStackInSlot(0).setCount(2);
+            int brewLevel = signed.getBrewLevel();
+            BlockPos bottle = signedPos.below(2);
+            BlockPos tap = bottle.above();
+            test.setBlock(bottle, Blocks.STONE);
+            // A carrier item under the outlet with the space occupied takes the dropped-item path.
+            ItemEntity carrier = test.spawnItem(ModItems.EMPTY_BOTTLE.get(), bottle.getX() + 0.5f,
+                    bottle.getY() + 0.5f, bottle.getZ() + 0.5f);
+            signed.doTapExtract(test.getLevel(), test.absolutePos(tap));
+            test.assertTrue(carrier.isRemoved(), "item carrier not consumed");
+            var origin = test.absolutePos(bottle);
+            var drops = test.getLevel().getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(origin).inflate(1));
+            test.assertTrue(drops.stream().anyMatch(item -> half.equals(item.getItem().get(JuiceData.component()))),
+                    "dropped bottle lost provenance");
+            test.setBlock(bottle, ModBlocks.EMPTY_BOTTLE.get());
+            signed.doTapExtract(test.getLevel(), test.absolutePos(tap));
+            DrinkBlockEntity drink = test.getBlockEntity(bottle);
+            var filled = drink.removeItem();
+            test.assertValueEqual(filled.get(JuiceData.component()), half, "last placed bottle provenance");
+            test.assertValueEqual(BottleBlockItem.getBrewLevel(filled), brewLevel, "placed bottle quality");
+        });
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 130)
+    public static void thirdPartyBrewing(GameTestHelper test) {
+        BlockPos addedPos = new BlockPos(1, 3, 2);
+        BlockPos changedPos = new BlockPos(4, 3, 2);
+        test.setBlock(addedPos, ModBlocks.BARREL.get());
+        test.setBlock(changedPos, ModBlocks.BARREL.get());
+        BarrelBlockEntity added = test.getBlockEntity(addedPos);
+        BarrelBlockEntity changed = test.getBlockEntity(changedPos);
+        added.getFluid().fill(juice(4000, FIRST), EXECUTE);
+        added.getIngredient().setStackInSlot(0, new ItemStack(Items.DIAMOND));
+        FluidStack ice = new FluidStack(ModFluids.ICE_GRAPE_JUICE.get(), 4000);
+        ice.set(JuiceData.component(), FIRST);
+        changed.getFluid().fill(ice, EXECUTE);
+        added.closeLid(null);
+        changed.closeLid(null);
+        test.succeedWhen(() -> {
+            test.assertTrue(added.isBrewing() && changed.isBrewing(), "third-party barrels have not started brewing");
+            test.assertValueEqual(added.getRecipeId(), ResourceLocation.fromNamespaceAndPath(
+                    "tavern_juice_provenance", "third_party_barrel"), "added recipe selected");
+            test.assertValueEqual(changed.getRecipeId(), ResourceLocation.fromNamespaceAndPath(
+                    "kaleidoscope_tavern", "barrel/ice_wine"), "overridden recipe selected");
+            test.assertTrue(added.getOutput().getStackInSlot(0).is(Items.EMERALD), "added recipe product");
+            test.assertTrue(changed.getOutput().getStackInSlot(0).is(Items.GOLD_INGOT), "overridden recipe product");
+            test.assertTrue(!added.getOutput().getStackInSlot(0).has(JuiceData.component()), "added recipe inherited provenance");
+            test.assertTrue(!changed.getOutput().getStackInSlot(0).has(JuiceData.component()), "overridden recipe inherited provenance");
+        });
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 1000)
+    public static void createPipeBranches(GameTestHelper test) {
+        if (!ModList.get().isLoaded("create")) {
+            test.assertFalse(Boolean.getBoolean("tavern_juice_provenance.testCreate"), "Create test JAR was not loaded");
+            test.succeed();
+            return;
+        }
+        BlockPos mixer = new BlockPos(3, 2, 3);
+        test.setBlock(mixer, TavernJuice.MIXER.get());
+        BlockPos left = mixer.west(3);
+        BlockPos right = mixer.east(3);
+        test.setBlock(left, ModBlocks.PRESSING_TUB.get());
+        test.setBlock(right, ModBlocks.PRESSING_TUB.get());
+        PressingTubBlockEntity leftTub = test.getBlockEntity(left);
+        PressingTubBlockEntity rightTub = test.getBlockEntity(right);
+        var half = Shares.combine(FIRST, 1000, SECOND, 1000);
+        var result = test.getLevel().getCapability(Capabilities.FluidHandler.BLOCK,
+                test.absolutePos(mixer), Direction.NORTH);
+        BlockPos barrelPos = mixer.north(2);
+        test.setBlock(barrelPos, ModBlocks.BARREL.get());
+        BarrelBlockEntity barrel = test.getBlockEntity(barrelPos);
+
+        leftTub.getFluid().setFluid(juice(1000, FIRST));
+        rightTub.getFluid().setFluid(juice(1000, SECOND));
+        installBranch(test, left.east(), Direction.EAST);
+        installBranch(test, right.west(), Direction.WEST);
+
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertValueEqual(result.getFluidInTank(0).getAmount(), 2000, "first pumped batch"))
+                .thenExecute(() -> {
+                    transferBatch(test, result, barrel, half);
+                    leftTub.getFluid().fill(juice(1000, FIRST), EXECUTE);
+                    rightTub.getFluid().fill(juice(1000, SECOND), EXECUTE);
+                })
+                .thenWaitUntil(() -> test.assertValueEqual(result.getFluidInTank(0).getAmount(), 2000, "second pumped batch"))
+                .thenExecute(() -> {
+                    transferBatch(test, result, barrel, half);
+                    test.assertValueEqual(barrel.getFluid().getFluidAmount(), 4000, "barrel filled by two batches");
+                    barrel.closeLid(null);
+                })
+                .thenWaitUntil(() -> test.assertTrue(barrel.isBrewing(), "pumped juice did not brew, open=" + barrel.isOpen()
+                        + ", removed=" + barrel.isRemoved() + ", volume=" + barrel.getFluid().getFluidAmount()))
+                .thenExecute(() -> test.assertValueEqual(
+                        barrel.getOutput().getStackInSlot(0).get(JuiceData.component()), half, "pumped wine provenance"))
+                .thenSucceed();
+    }
+
+    private static void installBranch(GameTestHelper test, BlockPos pump, Direction flow) {
+        Block pipe = createBlock("fluid_pipe");
+        var straight = pipe.defaultBlockState();
+        for (Direction direction : Direction.values()) {
+            BooleanProperty connection = (BooleanProperty) pipe.getStateDefinition().getProperty(direction.getName());
+            if (connection != null) straight = straight.setValue(connection, flow.getAxis() == direction.getAxis());
+        }
+        test.setBlock(pump.relative(flow), straight);
+        test.setBlock(pump, createBlock("mechanical_pump").defaultBlockState()
+                .setValue(BlockStateProperties.FACING, flow));
+        // An adjacent small cogwheel drives the pump gear, with an in-line motor driving the cogwheel.
+        test.setBlock(pump.above(), createBlock("cogwheel").defaultBlockState()
+                .setValue(BlockStateProperties.AXIS, Direction.Axis.X));
+        test.setBlock(pump.above().relative(flow.getOpposite()), createBlock("creative_motor").defaultBlockState()
+                .setValue(BlockStateProperties.FACING, flow));
+    }
+
+    private static Block createBlock(String path) {
+        return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("create", path));
+    }
+
+    private static void transferBatch(GameTestHelper test, IFluidHandler output, BarrelBlockEntity barrel, Shares shares) {
+        var player = test.makeMockPlayer(GameType.SURVIVAL);
+        for (int i = 0; i < 2; i++) {
+            var filled = FluidUtil.tryFillContainer(new ItemStack(Items.BUCKET), output, 1000, null, true);
+            test.assertTrue(filled.isSuccess(), "mixed juice did not fill a bucket");
+            test.assertValueEqual(filled.getResult().get(JuiceData.component()), shares, "pumped bucket provenance");
+            test.assertTrue(barrel.addFluid(player, filled.getResult()), "Tavern refused mixed juice bucket");
+        }
+    }
+
+    private static void assertParts(GameTestHelper test, FluidStack fluid, List<Integer> expected) {
+        var shares = JuiceData.makers(fluid);
+        test.assertTrue(shares != null, "pressed juice has no makers");
+        test.assertValueEqual(shares.makers().stream().map(Shares.Maker::parts).toList(), expected, "pressed proportions");
+    }
+
+    private static FluidStack juice(int amount, Shares makers) {
+        FluidStack fluid = new FluidStack(ModFluids.GRAPE_JUICE.get(), amount);
+        if (makers != null) fluid.set(JuiceData.component(), makers);
+        return fluid;
+    }
+
+    private static IFluidHandler port(GameTestHelper test, Direction side) {
+        return test.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, test.absolutePos(MACHINE), side);
+    }
+}

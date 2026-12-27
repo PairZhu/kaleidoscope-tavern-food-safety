@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.tavernjuice.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BarrelMixin",
+    "FluidBucketWrapperMixin",
+    "JuiceFluidTypeMixin",
+    "PressingTubBlockMixin",
+    "PressingTubMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

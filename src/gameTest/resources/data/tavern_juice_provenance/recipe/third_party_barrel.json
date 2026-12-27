@@ -1,0 +1,16 @@
+{
+  "type": "kaleidoscope_tavern:barrel",
+  "fluid": "kaleidoscope_tavern:grape_juice",
+  "carrier": {
+    "item": "kaleidoscope_tavern:empty_bottle"
+  },
+  "ingredients": [
+    {
+      "item": "minecraft:diamond"
+    }
+  ],
+  "result": {
+    "id": "minecraft:emerald",
+    "count": 1
+  }
+}
