@@ -13,7 +13,7 @@
 | 森罗酒馆 | 适用于 NeoForge 1.21.1 的 1.2.x，已验证 1.2.0 |
 | Java | 21 |
 
-把本模组和森罗酒馆的 JAR 放进客户端和服务端的 `mods` 目录。客户端安装 JEI 19.57.x 后可查看两种机器的配方。机械动力和 KubeJS 按需安装。
+把本模组和森罗酒馆的 JAR 放进客户端和服务端的 `mods` 目录。客户端安装 JEI 19.57.x 后可查看两种机器的配方。机械动力和 KubeJS 按需安装。Create: Gears and Tavern 提供的酒液也能用机器龙头装瓶。
 
 ## 制作者和份额
 
@@ -35,6 +35,8 @@
 - 在 JEI 中查看机器的**用途**可看到相应配方。四种葡萄汁用来展示内置规则，混合器使用默认处理量，过滤器以 1,000 mB 的转移量为例。服务器上的 KubeJS 规则可以改变实际工艺。
 - 把森罗酒馆龙头装在机器的彩色正面，在龙头正下方放置**森罗酒馆的空瓶方块**。右键或红石触发后，每瓶抽取 **250 mB** 葡萄汁并保留其制作者份额。
 
+安装机械动力后，机器龙头还会读取当前生效的灌装配方，匹配以森罗酒馆空瓶为原料、固定产出一瓶可放置饮品的配方。液量、成品酒瓶和品质由配方决定。例如 Create: Gears and Tavern 的典藏葡萄酒每瓶消耗 250 mB。
+
 酿酒桶装满 **4,000 mB** 后关盖发酵。可以用流体和组件完全相同的批次依次灌满。森罗酒馆自带的葡萄汁酿酒配方会继承制作者，数据包新增或改写的配方沿用自身产物逻辑。雪克杯中每个原料槽都占成品份额的三分之一，包括未署名原料。
 
 ## 配置和脚本
@@ -53,10 +55,10 @@
 
 ## 从源码构建
 
-使用 Java 21，在仓库根目录运行 Gradle Wrapper。构建使用本地的 Tavern、KubeJS、Rhino 和 JEI JAR。
+使用 Java 21，在仓库根目录运行 Gradle Wrapper。构建使用本地的 Tavern、KubeJS、Rhino、JEI 和 Create JAR。
 
 ```powershell
-.\gradlew.bat build "-PtavernJar=D:/mods/kaleidoscopetavern-1.2.0-neoforge+mc1.21.1.jar" "-PkubejsJar=D:/mods/kubejs-neoforge-2101.7.2-build.368.jar" "-PrhinoJar=D:/mods/rhino-2101.2.7-build.85.jar" "-PjeiJar=D:/mods/jei-1.21.1-neoforge-19.57.0.451.jar"
+.\gradlew.bat build "-PtavernJar=D:/mods/kaleidoscopetavern-1.2.0-neoforge+mc1.21.1.jar" "-PkubejsJar=D:/mods/kubejs-neoforge-2101.7.2-build.368.jar" "-PrhinoJar=D:/mods/rhino-2101.2.7-build.85.jar" "-PjeiJar=D:/mods/jei-1.21.1-neoforge-19.57.0.451.jar" "-PcreateJar=D:/mods/create-1.21.1-6.0.10.jar"
 ```
 
 发布 JAR 位于 `build/libs`。本地开发可以在 `local.properties` 设置 `gameModsDir=D:/path/to/instance/mods`。构建成功后会覆盖已安装的附属模组并清理旧文件名的副本。要切换到其它 1.2.x 版本，使用 `-PtavernJar` 指定对应文件。

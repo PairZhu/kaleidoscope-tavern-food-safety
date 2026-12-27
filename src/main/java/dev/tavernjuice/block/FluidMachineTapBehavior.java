@@ -8,8 +8,12 @@ import com.github.ysbbbbbb.kaleidoscopetavern.init.ModBlocks;
 import com.github.ysbbbbbb.kaleidoscopetavern.block.brew.BottleBlock;
 import com.github.ysbbbbbb.kaleidoscopetavern.blockentity.brew.DrinkBlockEntity;
 import com.github.ysbbbbbb.kaleidoscopetavern.init.ModParticles;
+import com.github.ysbbbbbb.kaleidoscopetavern.item.DrinkBlockItem;
+import dev.tavernjuice.compat.CreateBottleFilling;
+import net.neoforged.fml.ModList;
 import dev.tavernjuice.TavernJuice.JuiceBottle;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.core.Direction;
@@ -39,7 +43,7 @@ public final class FluidMachineTapBehavior implements ITapBehavior {
                                           BlockState sourceState, BlockState destinationState) {
         Extraction extraction = findExtraction(level, player, tapPos, tapState, sourceState, destinationState);
         if (extraction == null) return null;
-        if (extraction.bottle() != null) return ModParticles.WATER_TAP_DRIP.get();
+        if (!extraction.bottle().isEmpty()) return ModParticles.WATER_TAP_DRIP.get();
         return extraction.behavior().onStartExtract(level, player, tapPos, tapState, sourceState, destinationState);
     }
 
@@ -51,14 +55,14 @@ public final class FluidMachineTapBehavior implements ITapBehavior {
         if (extraction == null) return;
 
         BlockPos below = tapPos.below();
-        if (extraction.bottle() != null) {
-            var bottle = extraction.bottle();
-            var filledState = bottle.block().defaultBlockState()
+        if (!extraction.bottle().isEmpty()) {
+            ItemStack bottle = extraction.bottle();
+            var filledState = ((DrinkBlockItem) bottle.getItem()).getBlock().defaultBlockState()
                     .setValue(BottleBlock.FACING, destinationState.getValue(BottleBlock.FACING))
                     .setValue(BottleBlock.WATERLOGGED, destinationState.getValue(BottleBlock.WATERLOGGED));
             if (!level.setBlockAndUpdate(below, filledState)) return;
             if (!(level.getBlockEntity(below) instanceof DrinkBlockEntity drink)
-                    || !drink.addItem(bottle.filled(extraction.fluid()))) {
+                    || !drink.addItem(bottle)) {
                 level.setBlockAndUpdate(below, destinationState);
                 return;
             }
@@ -85,12 +89,19 @@ public final class FluidMachineTapBehavior implements ITapBehavior {
         }
 
         IFluidHandler source = machine.handler(side);
-        int amount = destinationState.is(ModBlocks.EMPTY_BOTTLE.get()) ? BOTTLE_VOLUME : FluidType.BUCKET_VOLUME;
+        boolean emptyBottle = destinationState.is(ModBlocks.EMPTY_BOTTLE.get());
+        if (emptyBottle && ModList.get().isLoaded("create")) {
+            var filling = CreateBottleFilling.find(level, source.getFluidInTank(0));
+            if (filling != null) {
+                return new Extraction(source, filling.fluid(), null, filling.bottle());
+            }
+        }
+        int amount = emptyBottle ? BOTTLE_VOLUME : FluidType.BUCKET_VOLUME;
         FluidStack fluid = source.drain(amount, IFluidHandler.FluidAction.SIMULATE);
         if (fluid.getAmount() != amount) return null;
-        JuiceBottle bottle = JuiceBottle.forFluid(fluid);
-        if (bottle != null && destinationState.is(ModBlocks.EMPTY_BOTTLE.get())) {
-            return new Extraction(source, fluid, null, bottle);
+        if (emptyBottle) {
+            JuiceBottle juice = JuiceBottle.forFluid(fluid);
+            if (juice != null) return new Extraction(source, fluid, null, juice.filled(fluid));
         }
         ITapBehavior behavior;
         if (fluid.is(Fluids.WATER)) {
@@ -101,8 +112,8 @@ public final class FluidMachineTapBehavior implements ITapBehavior {
             return null;
         }
         return behavior.isMatch(level, player, tapPos, tapState, sourceState, destinationState)
-                ? new Extraction(source, fluid, behavior, null) : null;
+                ? new Extraction(source, fluid, behavior, ItemStack.EMPTY) : null;
     }
 
-    private record Extraction(IFluidHandler source, FluidStack fluid, ITapBehavior behavior, JuiceBottle bottle) {}
+    private record Extraction(IFluidHandler source, FluidStack fluid, ITapBehavior behavior, ItemStack bottle) {}
 }

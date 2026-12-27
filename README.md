@@ -13,7 +13,7 @@ Food Safety is a NeoForge add-on for Kaleidoscope Tavern. It records who made yo
 | Kaleidoscope Tavern | 1.2.x for NeoForge 1.21.1. Tested with 1.2.0 |
 | Java | 21 |
 
-Put the add-on and Tavern JARs in `mods` on the client and server. JEI 19.57.x on the client shows both machine categories. Create and KubeJS are optional.
+Put the add-on and Tavern JARs in `mods` on the client and server. JEI 19.57.x on the client shows both machine categories. Create and KubeJS are optional. Create: Gears and Tavern adds wine fluids that the machine taps can bottle.
 
 ## Makers and shares
 
@@ -35,6 +35,8 @@ The tooltip shows up to three makers. Craft a signed drink with a regular book o
 - In JEI, open **Uses** on either machine to see the built-in rules illustrated with four grape juices. The mixer examples use default settings. The filter shows a 1,000 mB example. Server-specific KubeJS rules can change the actual process.
 - Attach a Tavern tap to the colored front and place a **Tavern empty bottle block** directly below the tap. Right-click the tap or trigger it with redstone. Each bottle draws **250 mB** of grape juice and keeps its maker shares.
 
+When Create is installed, machine taps also use the active Create filling recipes that turn a Tavern empty bottle into one guaranteed placeable Tavern drink. The recipe determines the amount and the resulting bottle, including its quality. For example, Create: Gears and Tavern can fill a bottle of reserve wine from 250 mB.
+
 Tavern's brewing barrel needs **4,000 mB**. Fill it using batches that match in both fluid and components, then close the lid. The original Tavern grape-juice recipes pass makers to the finished drinks. Added or modified datapack recipes keep their own output behavior. For Tavern's shaker, each of the three ingredient slots supplies one third of the result, including slots containing unsigned ingredients.
 
 ## Configuration and scripting
@@ -53,10 +55,10 @@ Use the [KubeJS API guide](docs/kubejs.md) to define custom machine recipes, cha
 
 ## Building from source
 
-Use Java 21 and run the Gradle wrapper from the repository root. The build compiles against local Tavern, KubeJS, Rhino, and JEI JARs.
+Use Java 21 and run the Gradle wrapper from the repository root. The build compiles against local Tavern, KubeJS, Rhino, JEI, and Create JARs.
 
 ```powershell
-.\gradlew.bat build "-PtavernJar=D:/mods/kaleidoscopetavern-1.2.0-neoforge+mc1.21.1.jar" "-PkubejsJar=D:/mods/kubejs-neoforge-2101.7.2-build.368.jar" "-PrhinoJar=D:/mods/rhino-2101.2.7-build.85.jar" "-PjeiJar=D:/mods/jei-1.21.1-neoforge-19.57.0.451.jar"
+.\gradlew.bat build "-PtavernJar=D:/mods/kaleidoscopetavern-1.2.0-neoforge+mc1.21.1.jar" "-PkubejsJar=D:/mods/kubejs-neoforge-2101.7.2-build.368.jar" "-PrhinoJar=D:/mods/rhino-2101.2.7-build.85.jar" "-PjeiJar=D:/mods/jei-1.21.1-neoforge-19.57.0.451.jar" "-PcreateJar=D:/mods/create-1.21.1-6.0.10.jar"
 ```
 
 Find the release JAR in `build/libs`. For local development, you can set `gameModsDir=D:/path/to/instance/mods` in `local.properties`. A successful `build` then overwrites the installed add-on JAR and removes copies under its old filenames. Use `-PtavernJar` to select a different 1.2.x build explicitly.

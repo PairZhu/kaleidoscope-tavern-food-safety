@@ -633,6 +633,58 @@ public final class JuiceGameTests {
                 .thenSucceed();
     }
 
+    @GameTest(template = "test_empty", timeoutTicks = 100)
+    public static void gearsAndTavernWineBottling(GameTestHelper test) {
+        if (!ModList.get().isLoaded("creategearsandtavern")) {
+            test.succeed();
+            return;
+        }
+        var fluidId = ResourceLocation.fromNamespaceAndPath("creategearsandtavern", "wine");
+        var variantId = fluidId.withPath("kaleidoscope_drink_variant");
+        var wine = new FluidStack(BuiltInRegistries.FLUID.get(fluidId), 1000);
+        setWineVariant(wine, BuiltInRegistries.DATA_COMPONENT_TYPE.get(variantId));
+        wine.set(JuiceData.component(), FIRST);
+        var itemId = ResourceLocation.fromNamespaceAndPath("kaleidoscope_tavern", "wine");
+        var bottleBlock = Block.byItem(BuiltInRegistries.ITEM.get(itemId));
+        var level = test.getLevel();
+        var checks = new java.util.ArrayList<Runnable>();
+        for (boolean mixer : List.of(false, true)) {
+            BlockPos machinePos = mixer ? MACHINE.east(3) : MACHINE;
+            BlockPos tap = machinePos.north();
+            test.setBlock(machinePos, mixer ? TavernJuice.MIXER.get() : TavernJuice.FILTER.get());
+            FluidMachineBlockEntity machine = test.getBlockEntity(machinePos);
+            var input = machine.handler(Direction.SOUTH);
+            input.fill(wine.copy(), EXECUTE);
+            if (mixer) input.fill(wine.copy(), EXECUTE);
+            machine.process();
+            var output = machine.handler(Direction.NORTH);
+            test.assertValueEqual(output.getFluidInTank(0).getAmount(), mixer ? 2000 : 1000, "initial wine output");
+            test.setBlock(tap.below(), ModBlocks.EMPTY_BOTTLE.get());
+            test.setBlock(tap, ModBlocks.TAP.get().defaultBlockState().setValue(TapBlock.FACING, Direction.NORTH));
+            test.setBlock(tap.east(), Blocks.REDSTONE_BLOCK);
+            checks.add(() -> {
+                var state = test.getBlockState(tap.below());
+                test.assertTrue(state.is(bottleBlock), "tap places the original wine bottle");
+                var pos = test.absolutePos(tap.below());
+                var drops = Block.getDrops(state, level, pos, level.getBlockEntity(pos));
+                test.assertValueEqual(drops.size(), 1, "one bottle of wine");
+                var bottled = drops.getFirst();
+                test.assertValueEqual(BottleBlockItem.getBrewLevel(bottled), 6, "reserve wine quality");
+                test.assertTrue(java.util.Objects.equals(bottled.get(JuiceData.component()), mixer ? FIRST : null),
+                        "mixing preserves and filtering clears maker shares");
+                test.assertValueEqual(output.getFluidInTank(0).getAmount(), mixer ? 1750 : 750, "exact wine volume");
+            });
+        }
+        test.succeedWhen(() -> checks.forEach(Runnable::run));
+    }
+
+    private static <T> void setWineVariant(FluidStack wine, net.minecraft.core.component.DataComponentType<T> type) {
+        var encoded = new com.google.gson.JsonObject();
+        encoded.addProperty("drink_id", "kaleidoscope_tavern:wine");
+        encoded.addProperty("brew_level", 6);
+        wine.set(type, type.codecOrThrow().parse(com.mojang.serialization.JsonOps.INSTANCE, encoded).getOrThrow());
+    }
+
     @GameTest(template = "test_empty")
     public static void kubejsIntegration(GameTestHelper test) {
         if (!ModList.get().isLoaded("kubejs")) {
