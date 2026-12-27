@@ -64,6 +64,9 @@ public final class JuiceGameTests {
         var output = port(test, Direction.NORTH);
         test.assertValueEqual(input.getTanks(), 2, "input tanks");
         test.assertValueEqual(output.getTanks(), 1, "output tanks");
+        var inspection = port(test, null);
+        test.assertValueEqual(inspection.getTanks(), 3, "unsided mixer tank count");
+        test.assertValueEqual(inspection.fill(juice(1000, FIRST), EXECUTE), 0, "inspection cannot fill");
         test.assertValueEqual(output.fill(juice(1000, FIRST), EXECUTE), 0, "front fill blocked");
         test.assertValueEqual(input.fill(juice(999, FIRST), SIMULATE), 999, "simulated fill");
         test.assertTrue(input.getFluidInTank(0).isEmpty(), "simulation filled an input");
@@ -83,6 +86,8 @@ public final class JuiceGameTests {
         test.assertTrue(input.getFluidInTank(0).isEmpty() && input.getFluidInTank(1).isEmpty(), "inputs not consumed");
         FluidStack merged = output.getFluidInTank(0);
         test.assertValueEqual(merged.getAmount(), 2000, "merged volume");
+        test.assertValueEqual(inspection.getFluidInTank(2).getAmount(), merged.getAmount(), "inspection sees mixer output");
+        test.assertTrue(inspection.drain(1000, EXECUTE).isEmpty(), "inspection cannot drain");
         test.assertValueEqual(JuiceData.makers(merged), Shares.combine(FIRST, 1000, SECOND, 1000, 16), "merged provenance");
 
         input.fill(juice(1000, FIRST), EXECUTE);
@@ -134,10 +139,13 @@ public final class JuiceGameTests {
         FluidMachineBlockEntity machine = test.getBlockEntity(MACHINE);
         var input = port(test, Direction.UP);
         var output = port(test, Direction.NORTH);
+        var inspection = port(test, null);
+        test.assertValueEqual(inspection.getTanks(), 2, "unsided filter tank count");
         var name = Component.literal("Keep this component");
         var marked = juice(1000, FIRST);
         marked.set(DataComponents.CUSTOM_NAME, name);
         input.fill(marked, EXECUTE);
+        test.assertValueEqual(inspection.getFluidInTank(0).getAmount(), 1000, "inspection sees filter input");
         test.assertTrue(input.drain(1000, EXECUTE).isEmpty(), "unfiltered input can be drawn");
         machine.process();
         test.assertValueEqual(output.getFluidInTank(0).getComponents().get(DataComponents.CUSTOM_NAME), name, "other component");

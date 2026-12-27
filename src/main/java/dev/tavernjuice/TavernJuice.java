@@ -7,7 +7,8 @@ import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.bus.api.IEventBus;
@@ -17,7 +18,6 @@ import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -29,6 +29,8 @@ import java.util.function.Supplier;
 public final class TavernJuice {
     public static final String ID = "tavern_juice_provenance";
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ID);
+    private static final DeferredRegister<CreativeModeTab> TABS =
+            DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ID);
     private static final DeferredRegister<DataComponentType<?>> COMPONENTS =
             DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, ID);
@@ -46,28 +48,31 @@ public final class TavernJuice {
             () -> DataComponentType.<Shares>builder().persistent(JuiceData.CODEC)
                     .networkSynchronized(ByteBufCodecs.fromCodec(JuiceData.CODEC)).build());
 
+    private static final Supplier<CreativeModeTab> TAB = TABS.register("food_safety",
+            () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.tavern_juice_provenance.food_safety"))
+                    .icon(() -> new ItemStack(MIXER.get()))
+                    .displayItems((parameters, output) -> {
+                        output.accept(MIXER.get());
+                        output.accept(FILTER.get());
+                    })
+                    .build());
+
     public TavernJuice(IEventBus modBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.COMMON, FoodSafetyConfig.SPEC, FoodSafetyConfig.FILE_NAME);
         ITEMS.registerSimpleBlockItem("juice_mixer", MIXER);
         ITEMS.registerSimpleBlockItem("juice_filter", FILTER);
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
+        TABS.register(modBus);
         COMPONENTS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
         modBus.addListener(TavernJuice::registerCapabilities);
-        modBus.addListener(TavernJuice::addCreativeItems);
         NeoForge.EVENT_BUS.addListener(TavernJuice::addTooltip);
     }
 
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, MACHINE.get(), FluidMachineBlockEntity::handler);
-    }
-
-    private static void addCreativeItems(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey().equals(CreativeModeTabs.FUNCTIONAL_BLOCKS)) {
-            event.accept(MIXER.get());
-            event.accept(FILTER.get());
-        }
     }
 
     private static void addTooltip(ItemTooltipEvent event) {

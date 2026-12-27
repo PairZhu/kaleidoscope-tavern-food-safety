@@ -14,6 +14,7 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public final class FluidMachineBlockEntity extends BlockEntity {
@@ -23,6 +24,7 @@ public final class FluidMachineBlockEntity extends BlockEntity {
     private final FluidTank output;
     private final IFluidHandler inputHandler;
     private final IFluidHandler outputHandler;
+    private final IFluidHandler inspectionHandler;
 
     public FluidMachineBlockEntity(BlockPos pos, BlockState state) {
         super(TavernJuice.MACHINE.get(), pos, state);
@@ -31,6 +33,9 @@ public final class FluidMachineBlockEntity extends BlockEntity {
         output = tank(mixer ? 2 * BUCKET : BUCKET);
         inputHandler = new TankAccess(inputs, true, mixer);
         outputHandler = new TankAccess(List.of(output), false, true);
+        List<FluidTank> tanks = new ArrayList<>(inputs);
+        tanks.add(output);
+        inspectionHandler = new TankAccess(List.copyOf(tanks), false, false);
     }
 
     private FluidTank tank(int capacity) {
@@ -42,9 +47,8 @@ public final class FluidMachineBlockEntity extends BlockEntity {
         };
     }
 
-    @Nullable
     public IFluidHandler handler(@Nullable Direction side) {
-        if (side == null) return null;
+        if (side == null) return inspectionHandler;
         return side == getBlockState().getValue(FluidMachineBlock.FACING) ? outputHandler : inputHandler;
     }
 
