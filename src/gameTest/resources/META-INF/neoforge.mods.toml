@@ -4,13 +4,13 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="tavern_juice_provenance_tests"
-version="0.1.1"
+version="0.1.2"
 displayName="Tavern Juice Provenance Game Tests"
 
 [[dependencies.tavern_juice_provenance_tests]]
 modId="tavern_juice_provenance"
 type="required"
-versionRange="[0.1.1]"
+versionRange="[0.1.2]"
 ordering="AFTER"
 side="BOTH"
 

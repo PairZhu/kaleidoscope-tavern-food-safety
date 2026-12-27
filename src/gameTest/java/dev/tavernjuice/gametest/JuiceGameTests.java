@@ -14,6 +14,7 @@ import dev.tavernjuice.TavernJuice;
 import dev.tavernjuice.block.FluidMachineBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
@@ -21,6 +22,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -50,8 +53,8 @@ import static net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction
 @PrefixGameTestTemplate(false)
 public final class JuiceGameTests {
     private static final BlockPos MACHINE = new BlockPos(2, 2, 2);
-    private static final Shares FIRST = Shares.single(new UUID(0, 1), "Player");
-    private static final Shares SECOND = Shares.single(new UUID(0, 2), "Villager");
+    private static final Shares FIRST = Shares.player(new UUID(0, 1), "Player");
+    private static final Shares SECOND = Shares.player(new UUID(0, 2), "Villager");
 
     @GameTest(template = "test_empty")
     public static void mixer(GameTestHelper test) {
@@ -157,12 +160,29 @@ public final class JuiceGameTests {
     public static void pressingAndBuckets(GameTestHelper test) {
         test.setBlock(MACHINE, ModBlocks.PRESSING_TUB.get());
         PressingTubBlockEntity tub = test.getBlockEntity(MACHINE);
-        var player = test.makeMockPlayer(GameType.SURVIVAL);
+        var profile = UUIDUtil.createOfflineProfile("OfflinePresser");
+        var player = new ServerPlayer(test.getLevel().getServer(), test.getLevel(), profile,
+                ClientInformation.createDefault());
         var villager = test.spawnWithNoFreeWill(EntityType.VILLAGER, 3, 2, 3);
+        var otherVillager = test.spawnWithNoFreeWill(EntityType.VILLAGER, 4, 2, 3);
+        villager.setCustomName(Component.literal("First villager"));
+        otherVillager.setCustomName(Component.literal("Second villager"));
+        player.setCustomName(Component.literal("Not the account name"));
         tub.addIngredient(new ItemStack(ModItems.GRAPE.get(), 8));
         test.assertTrue(tub.press(player, 1) && tub.press(player, 1), "player press failed");
-        test.assertTrue(tub.press(villager, 1) && tub.press(villager, 1), "villager press failed");
+        test.assertTrue(tub.press(villager, 1), "first villager press failed");
+        test.assertTrue(tub.press(otherVillager, 1), "second villager press failed");
         assertParts(test, tub.getFluid().getFluid(), List.of(500_000, 500_000));
+        var makers = JuiceData.makers(tub.getFluid().getFluid()).makers();
+        test.assertTrue(makers.contains(new Shares.Maker(player.getUUID(),
+                player.getGameProfile().getName(), 500_000)), "player UUID and account name");
+        test.assertTrue(makers.contains(new Shares.Maker(null, "minecraft:villager", null, 500_000)),
+                "both villagers contributed under the entity type alone");
+        var legacy = new com.google.gson.JsonArray();
+        legacy.add(com.google.gson.JsonParser.parseString(
+                "{\"uuid\":[0,0,0,1],\"name\":\"Player\",\"parts\":1000000}"));
+        test.assertValueEqual(JuiceData.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, legacy).getOrThrow(),
+                FIRST, "legacy UUID-only provenance");
         villager.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
         for (int i = 0; i < 4; i++) test.assertTrue(tub.press(villager, 1), "press with boots failed");
         assertParts(test, tub.getFluid().getFluid(), List.of(250_000, 250_000));
@@ -171,6 +191,12 @@ public final class JuiceGameTests {
         var filled = FluidUtil.tryFillContainer(new ItemStack(Items.BUCKET), tub.getFluid(), 1000, null, true);
         test.assertTrue(filled.isSuccess(), "normal bucket fill failed");
         test.assertValueEqual(filled.getResult().get(JuiceData.component()), signed, "normal bucket provenance");
+        var registries = test.getLevel().registryAccess();
+        var reloaded = ItemStack.parseOptional(registries, (CompoundTag) filled.getResult().save(registries));
+        var offlineMaker = reloaded.get(JuiceData.component()).makers().stream()
+                .filter(maker -> profile.getId().equals(maker.id())).findFirst().orElseThrow();
+        test.assertValueEqual(JuiceData.makerName(offlineMaker).getString(), "OfflinePresser",
+                "offline player name without a profile lookup");
 
         test.setBlock(new BlockPos(3, 2, 2), ModBlocks.BARREL.get());
         BarrelBlockEntity barrel = test.getBlockEntity(new BlockPos(3, 2, 2));

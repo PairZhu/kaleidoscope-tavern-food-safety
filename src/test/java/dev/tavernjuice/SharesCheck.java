@@ -6,8 +6,8 @@ import java.util.stream.IntStream;
 
 public final class SharesCheck {
     public static void main(String[] args) {
-        Shares player = Shares.single(new UUID(0, 1), "Player");
-        Shares villager = Shares.single(new UUID(0, 2), "Villager");
+        Shares player = Shares.player(new UUID(0, 1), "Player");
+        Shares villager = Shares.player(new UUID(0, 2), "Villager");
         Shares half = Shares.combine(player, 1000, villager, 1000);
         check(parts(half).equals(List.of(500_000, 500_000)), "equal inputs");
         check(half.equals(Shares.combine(villager, 1000, player, 1000)), "merge ordering");
@@ -19,7 +19,7 @@ public final class SharesCheck {
 
         Shares crowded = new Shares(IntStream.rangeClosed(1, 16)
                 .mapToObj(i -> new Shares.Maker(new UUID(0, i), Integer.toString(i), 50_000)).toList());
-        Shares overflow = Shares.combine(crowded, 900, Shares.single(new UUID(0, 17), "Seventeen"), 100);
+        Shares overflow = Shares.combine(crowded, 900, Shares.player(new UUID(0, 17), "Seventeen"), 100);
         check(overflow.makers().size() == 16, "maker limit");
         check(overflow.makers().stream().noneMatch(maker -> maker.id().equals(new UUID(0, 16))), "stable tie break");
         check(parts(overflow).stream().mapToInt(Integer::intValue).sum() == 820_000, "preserve unsigned share");

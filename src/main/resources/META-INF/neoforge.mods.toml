@@ -4,7 +4,7 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="tavern_juice_provenance"
-version="0.1.1"
+version="0.1.2"
 displayName="Tavern Juice Provenance"
 description="Tracks who pressed grape juice and adds dedicated fluid blending and filtering."
 

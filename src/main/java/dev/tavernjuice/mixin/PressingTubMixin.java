@@ -5,8 +5,10 @@ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import dev.tavernjuice.JuiceData;
 import dev.tavernjuice.Shares;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
@@ -47,7 +49,10 @@ abstract class PressingTubMixin {
             FluidStack addition = incoming.copyWithAmount(accepted);
             LivingEntity presser = tavernJuice$presser;
             if (presser != null && presser.getItemBySlot(EquipmentSlot.FEET).isEmpty()) {
-                addition.set(JuiceData.component(), Shares.single(presser.getUUID(), presser.getDisplayName().getString()));
+                Shares maker = presser instanceof Player player
+                        ? Shares.player(player.getUUID(), player.getGameProfile().getName())
+                        : Shares.entity(BuiltInRegistries.ENTITY_TYPE.getKey(presser.getType()).toString());
+                addition.set(JuiceData.component(), maker);
             }
             tank.setFluid(JuiceData.mix(tank.getFluid(), addition));
             ((PressingTubBlockEntity) (Object) this).refresh();

@@ -63,9 +63,9 @@ public final class TavernJuice {
         event.getToolTip().add(Component.translatable("tooltip.tavern_juice_provenance.makers")
                 .withStyle(ChatFormatting.GRAY));
         shares.makers().stream()
-                .sorted(Comparator.comparingInt(Shares.Maker::parts).reversed().thenComparing(Shares.Maker::id))
+                .sorted(Comparator.comparingInt(Shares.Maker::parts).reversed().thenComparing(Shares.Maker::key))
                 .forEach(maker -> event.getToolTip().add(Component.translatable(
-                        "tooltip.tavern_juice_provenance.share", maker.name(),
+                        "tooltip.tavern_juice_provenance.share", JuiceData.makerName(maker),
                         BigDecimal.valueOf(maker.parts(), 4).stripTrailingZeros().toPlainString())
                         .withStyle(ChatFormatting.GRAY)));
     }

@@ -6,19 +6,49 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 public final class JuiceData {
-    private static final Codec<Shares.Maker> MAKER_CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            UUIDUtil.CODEC.fieldOf("uuid").forGetter(Shares.Maker::id),
-            Codec.string(0, 256).fieldOf("name").forGetter(Shares.Maker::name),
-            Codec.intRange(1, Shares.SCALE).fieldOf("parts").forGetter(Shares.Maker::parts)
-    ).apply(instance, Shares.Maker::new));
+    private static final Codec<StoredMaker> STORED_MAKER = RecordCodecBuilder.create(instance -> instance.group(
+            UUIDUtil.CODEC.optionalFieldOf("uuid").forGetter(StoredMaker::uuid),
+            ResourceLocation.CODEC.optionalFieldOf("entity_type").forGetter(StoredMaker::entityType),
+            Codec.string(0, 256).optionalFieldOf("name").forGetter(StoredMaker::name),
+            Codec.intRange(1, Shares.SCALE).fieldOf("parts").forGetter(StoredMaker::parts)
+    ).apply(instance, StoredMaker::new));
+    private static final Codec<Shares.Maker> MAKER_CODEC =
+            STORED_MAKER.comapFlatMap(StoredMaker::decode, StoredMaker::encode);
+
+    private record StoredMaker(Optional<UUID> uuid, Optional<ResourceLocation> entityType,
+                               Optional<String> name, int parts) {
+        private DataResult<Shares.Maker> decode() {
+            try {
+                return DataResult.success(new Shares.Maker(uuid.orElse(null),
+                        entityType.map(ResourceLocation::toString).orElse(null), name.orElse(null), parts));
+            } catch (IllegalArgumentException exception) {
+                return DataResult.error(exception::getMessage);
+            }
+        }
+
+        private static StoredMaker encode(Shares.Maker maker) {
+            return new StoredMaker(Optional.ofNullable(maker.id()),
+                    Optional.ofNullable(maker.entityType()).map(ResourceLocation::parse),
+                    Optional.ofNullable(maker.name()), maker.parts());
+        }
+    }
+
+    public static Component makerName(Shares.Maker maker) {
+        if (maker.entityType() == null) return Component.literal(maker.name());
+        ResourceLocation type = ResourceLocation.parse(maker.entityType());
+        return Component.translatableWithFallback(type.toLanguageKey("entity"), type.toString());
+    }
 
     public static final Codec<Shares> CODEC = MAKER_CODEC.listOf(1, Shares.MAX_MAKERS)
             .comapFlatMap(JuiceData::decode, Shares::makers);
@@ -77,4 +107,4 @@ public final class JuiceData {
             if (shares != null) result.set(component(), shares);
         }
     }
- }
+}
