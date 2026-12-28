@@ -6,12 +6,7 @@ import com.github.ysbbbbbb.kaleidoscopetavern.game.tap.TapBehaviorManager;
 import dev.tavernjuice.block.CocktailMakersBlockEntity;
 import dev.tavernjuice.compat.FoodSafetyScripts;
 import dev.tavernjuice.block.FluidMachineBlock;
-import com.github.ysbbbbbb.kaleidoscopetavern.block.brew.BottleBlock;
-import com.github.ysbbbbbb.kaleidoscopetavern.block.brew.DrinkBlock;
-import com.github.ysbbbbbb.kaleidoscopetavern.item.DrinkBlockItem;
 import com.github.ysbbbbbb.kaleidoscopetavern.init.ModBlocks;
-import net.neoforged.neoforge.event.BlockEntityTypeAddBlocksEvent;
-import net.neoforged.neoforge.fluids.FluidStack;
 import dev.tavernjuice.block.FluidMachineBlockEntity;
 import dev.tavernjuice.block.FluidMachineTapBehavior;
 import net.minecraft.ChatFormatting;
@@ -58,45 +53,6 @@ public final class TavernJuice {
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
             DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, ID);
 
-    public enum JuiceBottle {
-        GRAPE("grape"), ICE("ice_grape"), GOLD("gold_grape"), GREEN("green_grape");
-
-        private final String fluidPath;
-        private final Supplier<DrinkBlock> block;
-        private final Supplier<DrinkBlockItem> item;
-
-        JuiceBottle(String name) {
-            fluidPath = name + "_juice";
-            String id = fluidPath + "_bottle";
-            block = BLOCKS.register(id, () -> new DrinkBlock(2, BottleBlock.SIMPLE_BOTTLE_SHAPE,
-                    BottleBlock.SIMPLE_BOTTLE_SHAPE) {
-                @Override
-                public boolean tryIncreaseCount(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos,
-                                                net.minecraft.world.level.block.state.BlockState state, ItemStack stack) {
-                    return false;
-                }
-            });
-            item = ITEMS.register(id, () -> new DrinkBlockItem(block.get()));
-        }
-
-        public DrinkBlock block() { return block.get(); }
-
-        public ItemStack filled(FluidStack fluid) {
-            ItemStack result = new ItemStack(item.get());
-            JuiceData.copyMakers(fluid, result);
-            return result;
-        }
-
-        public static JuiceBottle forFluid(FluidStack fluid) {
-            if (!JuiceData.isGrapeJuice(fluid)) return null;
-            String path = BuiltInRegistries.FLUID.getKey(fluid.getFluid()).getPath();
-            for (JuiceBottle bottle : values()) {
-                if (bottle.fluidPath.equals(path)) return bottle;
-            }
-            return null;
-        }
-    }
-
     public static final Supplier<FluidMachineBlock> MIXER = BLOCKS.register("juice_mixer",
             () -> new FluidMachineBlock(true, BlockBehaviour.Properties.of().strength(2.5F)));
     public static final Supplier<FluidMachineBlock> FILTER = BLOCKS.register("juice_filter",
@@ -134,7 +90,6 @@ public final class TavernJuice {
         container.registerConfig(ModConfig.Type.COMMON, FoodSafetyConfig.SPEC, FoodSafetyConfig.FILE_NAME);
         ITEMS.registerSimpleBlockItem("juice_mixer", MIXER);
         ITEMS.registerSimpleBlockItem("juice_filter", FILTER);
-        JuiceBottle.values();
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         RECIPES.register(modBus);
@@ -143,7 +98,6 @@ public final class TavernJuice {
         BLOCK_ENTITIES.register(modBus);
         ATTACHMENTS.register(modBus);
         modBus.addListener(TavernJuice::registerCapabilities);
-        modBus.addListener(TavernJuice::registerJuiceBottleEntities);
         modBus.addListener(TavernJuice::registerTapBehaviors);
         NeoForge.EVENT_BUS.addListener(TavernJuice::addTooltip);
         NeoForge.EVENT_BUS.addListener(FoodSafetyScripts::finishDrink);
@@ -155,10 +109,6 @@ public final class TavernJuice {
             TapBehaviorManager.register(MIXER.get(), behavior);
             TapBehaviorManager.register(FILTER.get(), behavior);
         });
-    }
-
-    private static void registerJuiceBottleEntities(BlockEntityTypeAddBlocksEvent event) {
-        for (JuiceBottle bottle : JuiceBottle.values()) event.modify(ModBlocks.DRINK_BE.get(), bottle.block());
     }
 
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {

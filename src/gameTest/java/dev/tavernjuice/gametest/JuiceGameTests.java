@@ -555,82 +555,22 @@ public final class JuiceGameTests {
                 .thenSucceed();
     }
 
-    @GameTest(template = "test_empty", timeoutTicks = 140)
-    public static void grapeJuiceTapBottling(GameTestHelper test) {
-        var level = test.getLevel();
-        var states = java.util.List.of(TavernJuice.MIXER.get(), TavernJuice.FILTER.get());
-        var checks = new java.util.ArrayList<Runnable>();
-        for (int i = 0; i < states.size(); i++) {
-            BlockPos machinePos = new BlockPos(2 + 3 * i, 3, 4);
-            BlockPos tap = machinePos.north();
-            test.setBlock(machinePos, states.get(i));
-            FluidMachineBlockEntity machine = test.getBlockEntity(machinePos);
-            machine.handler(Direction.SOUTH).fill(juice(250, FIRST), EXECUTE);
-            if (i == 0) machine.handler(Direction.SOUTH).fill(juice(250, SECOND), EXECUTE);
-            machine.process();
-            var output = machine.handler(Direction.NORTH);
-            int initialAmount = output.getFluidInTank(0).getAmount();
-            var makers = JuiceData.makers(output.getFluidInTank(0));
-            test.setBlock(tap.below(), ModBlocks.EMPTY_BOTTLE.get());
-            test.setBlock(tap, ModBlocks.TAP.get().defaultBlockState().setValue(TapBlock.FACING, Direction.NORTH));
-            test.setBlock(tap.east(), Blocks.REDSTONE_BLOCK);
-            checks.add(() -> {
-                var state = test.getBlockState(tap.below());
-                test.assertTrue(state.is(TavernJuice.JuiceBottle.GRAPE.block()), "tap fills placed juice bottle");
-                var pos = test.absolutePos(tap.below());
-                var drink = (DrinkBlockEntity) level.getBlockEntity(pos);
-                var drops = Block.getDrops(state, level, pos, drink);
-                test.assertValueEqual(drops.size(), 1, "one bottled juice");
-                test.assertTrue(java.util.Objects.equals(makers, drops.getFirst().get(JuiceData.component())),
-                        "bottled juice preserves the output shares");
-                test.assertValueEqual(output.getFluidInTank(0).getAmount(), initialAmount - 250, "exact bottle volume");
-            });
-        }
-        test.succeedWhen(() -> checks.forEach(Runnable::run));
-    }
-
-    @GameTest(template = "test_empty", timeoutTicks = 100)
-    public static void unsignedJuiceFromFilterTap(GameTestHelper test) {
-        BlockPos filterPos = MACHINE;
-        BlockPos tapPos = filterPos.north();
-        BlockPos below = tapPos.below();
-        var level = test.getLevel();
+    @GameTest(template = "test_empty")
+    public static void unsignedJuiceFiltering(GameTestHelper test) {
+        test.setBlock(MACHINE, TavernJuice.FILTER.get());
         var player = test.makeMockPlayer(GameType.SURVIVAL);
-        test.setBlock(filterPos, TavernJuice.FILTER.get());
-        test.setBlock(below, ModBlocks.EMPTY_BOTTLE.get());
-        test.setBlock(tapPos, ModBlocks.TAP.get().defaultBlockState().setValue(TapBlock.FACING, Direction.NORTH));
-
-        BlockPos absoluteFilter = test.absolutePos(filterPos);
         var bucket = new ItemStack(ModItems.GRAPE_BUCKET.get());
         player.setItemInHand(InteractionHand.MAIN_HAND, bucket);
-        test.getBlockState(filterPos).useItemOn(bucket, level, player, InteractionHand.MAIN_HAND,
-                new BlockHitResult(Vec3.atCenterOf(absoluteFilter), Direction.SOUTH, absoluteFilter, false));
+        var pos = test.absolutePos(MACHINE);
+        test.getBlockState(MACHINE).useItemOn(bucket, test.getLevel(), player, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(pos), Direction.SOUTH, pos, false));
         test.assertTrue(player.getMainHandItem().is(Items.BUCKET), "filter takes a bucket of unsigned juice");
-
-        FluidMachineBlockEntity filter = test.getBlockEntity(filterPos);
-        var output = filter.handler(Direction.NORTH);
-        test.startSequence()
-                .thenWaitUntil(() -> {
-                    var fluid = output.getFluidInTank(0);
-                    test.assertValueEqual(fluid.getAmount(), 1000, "unsigned juice reaches the output");
-                    test.assertTrue(JuiceData.makers(fluid) == null, "filter output has no makers");
-                })
-                .thenExecute(() -> {
-                    BlockPos absoluteTap = test.absolutePos(tapPos);
-                    player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-                    test.getBlockState(tapPos).useItemOn(ItemStack.EMPTY, level, player, InteractionHand.MAIN_HAND,
-                            new BlockHitResult(Vec3.atCenterOf(absoluteTap), Direction.NORTH, absoluteTap, false));
-                })
-                .thenWaitUntil(() -> test.assertTrue(test.getBlockState(below).is(TavernJuice.JuiceBottle.GRAPE.block()),
-                        "hand-operated tap bottles unsigned juice"))
-                .thenExecute(() -> {
-                    BlockPos pos = test.absolutePos(below);
-                    var drops = Block.getDrops(test.getBlockState(below), level, pos, level.getBlockEntity(pos));
-                    test.assertValueEqual(drops.size(), 1, "one bottled juice");
-                    test.assertTrue(!drops.getFirst().has(JuiceData.component()), "bottled juice remains unsigned");
-                    test.assertValueEqual(output.getFluidInTank(0).getAmount(), 750, "exact bottle volume");
-                })
-                .thenSucceed();
+        FluidMachineBlockEntity filter = test.getBlockEntity(MACHINE);
+        test.succeedWhen(() -> {
+            var output = filter.handler(Direction.NORTH).getFluidInTank(0);
+            test.assertValueEqual(output.getAmount(), 1000, "unsigned juice reaches the output");
+            test.assertTrue(JuiceData.makers(output) == null, "filtered juice has no makers");
+        });
     }
 
     @GameTest(template = "test_empty", timeoutTicks = 100)

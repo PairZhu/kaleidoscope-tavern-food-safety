@@ -11,7 +11,6 @@ import com.github.ysbbbbbb.kaleidoscopetavern.init.ModParticles;
 import com.github.ysbbbbbb.kaleidoscopetavern.item.DrinkBlockItem;
 import dev.tavernjuice.compat.CreateBottleFilling;
 import net.neoforged.fml.ModList;
-import dev.tavernjuice.TavernJuice.JuiceBottle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.sounds.SoundEvents;
@@ -99,10 +98,6 @@ public final class FluidMachineTapBehavior implements ITapBehavior {
         int amount = emptyBottle ? BOTTLE_VOLUME : FluidType.BUCKET_VOLUME;
         FluidStack fluid = source.drain(amount, IFluidHandler.FluidAction.SIMULATE);
         if (fluid.getAmount() != amount) return null;
-        if (emptyBottle) {
-            JuiceBottle juice = JuiceBottle.forFluid(fluid);
-            if (juice != null) return new Extraction(source, fluid, null, juice.filled(fluid));
-        }
         ITapBehavior behavior;
         if (fluid.is(Fluids.WATER)) {
             behavior = WATER;

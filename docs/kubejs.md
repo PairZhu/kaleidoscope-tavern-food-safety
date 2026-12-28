@@ -48,7 +48,7 @@ FoodSafety.onMix(batch => {
 
 ## Effects after drinking
 
-`FoodSafety.onDrink(callback)` runs after a living entity finishes a supported Tavern drink, including the add-on's bottled grape juices. Read shares as integers out of `1_000_000`. An unsigned drink has zero share for every entity type. Older UUID-only entries are still included in the full maker list and have no entity type to query.
+`FoodSafety.onDrink(callback)` runs after a living entity finishes a supported Tavern drink. Read shares as integers out of `1_000_000`. An unsigned drink has zero share for every entity type. Older UUID-only entries are still included in the full maker list and have no entity type to query.
 
 | Drink member | Behavior |
 | --- | --- |
@@ -65,8 +65,7 @@ FoodSafety.onDrink(drink => {
   if (drink.parts('minecraft:villager') < 250000) return
 
   const id = drink.getItemId()
-  if (id === 'kaleidoscope_tavern:grape_bucket' ||
-      id === 'tavern_juice_provenance:grape_juice_bottle') {
+  if (id === 'kaleidoscope_tavern:grape_bucket') {
     drink.effect('minecraft:speed', 200, 0)
   } else if (id === 'kaleidoscope_tavern:wine') {
     drink.effect('minecraft:regeneration', 100, 0)

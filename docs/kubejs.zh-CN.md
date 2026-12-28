@@ -48,7 +48,7 @@ FoodSafety.onMix(batch => {
 
 ## 饮用效果
 
-生物喝完受支持的森罗酒馆饮品后会触发 `FoodSafety.onDrink(callback)`，本附属模组的瓶装葡萄汁也包括在内。份额用百万分之一为单位。未署名饮品的各实体类型份额都是零。旧存档中只记录 UUID 的条目仍在完整名单里，按实体类型查询时无法统计这些条目。
+生物喝完受支持的森罗酒馆饮品后会触发 `FoodSafety.onDrink(callback)`。份额用百万分之一为单位。未署名饮品的各实体类型份额都是零。旧存档中只记录 UUID 的条目仍在完整名单里，按实体类型查询时无法统计这些条目。
 
 | 饮品接口 | 行为 |
 | --- | --- |
@@ -65,8 +65,7 @@ FoodSafety.onDrink(drink => {
   if (drink.parts('minecraft:villager') < 250000) return
 
   const id = drink.getItemId()
-  if (id === 'kaleidoscope_tavern:grape_bucket' ||
-      id === 'tavern_juice_provenance:grape_juice_bottle') {
+  if (id === 'kaleidoscope_tavern:grape_bucket') {
     drink.effect('minecraft:speed', 200, 0)
   } else if (id === 'kaleidoscope_tavern:wine') {
     drink.effect('minecraft:regeneration', 100, 0)

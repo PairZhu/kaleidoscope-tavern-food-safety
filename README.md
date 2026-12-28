@@ -33,9 +33,9 @@ The tooltip shows up to three makers. Craft a signed drink with a regular book o
 - The mixer takes equal volumes from both inputs. The default unit is 250 mB per side, and each operation processes as many whole units as will fit. The fluid and all components other than makers must match. An existing output can accept more only when it matches the new output, including makers. Incoming fluid first tops up an input with the same components, then fills an empty tank.
 - The filter transfers as much as fits and strips the maker component. It waits if the output is full or the cleaned fluid would be incompatible with what's already there.
 - In JEI, open **Uses** on either machine to see the built-in rules illustrated with four grape juices. The mixer examples use default settings. The filter shows a 1,000 mB example. Server-specific KubeJS rules can change the actual process.
-- Attach a Tavern tap to the colored front and place a **Tavern empty bottle block** directly below the tap. Right-click the tap or trigger it with redstone. Each bottle draws **250 mB** of grape juice and keeps its maker shares.
+- Attach a Tavern tap to the colored front and place a **Tavern empty bottle block** directly below the tap. Right-click the tap or trigger it with redstone.
 
-When Create is installed, machine taps also use the active Create filling recipes that turn a Tavern empty bottle into one guaranteed placeable Tavern drink. The recipe determines the amount and the resulting bottle, including its quality. For example, Create: Gears and Tavern can fill a bottle of reserve wine from 250 mB.
+When Create is installed, machine taps use the active Create filling recipes that turn a Tavern empty bottle into one guaranteed placeable Tavern drink. The recipe determines the amount and the resulting bottle, including its quality. For example, Create: Gears and Tavern can fill a bottle of reserve wine from 250 mB.
 
 Tavern's brewing barrel needs **4,000 mB**. Fill it using batches that match in both fluid and components, then close the lid. The original Tavern grape-juice recipes pass makers to the finished drinks. Added or modified datapack recipes keep their own output behavior. For Tavern's shaker, each of the three ingredient slots supplies one third of the result, including slots containing unsigned ingredients.
 
