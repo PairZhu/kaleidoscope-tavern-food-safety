@@ -24,6 +24,8 @@ FoodSafety.filter('kaleidoscope_tavern:grape_juice', 250,
 
 ## Changing the output
 
+The mixer still routes incoming fluid to a tank holding the same fluid and components, including makers. Once that tank is full it refuses more of that batch. Script recipes use their declared quantities per operation. For a scripted blend, the maker ratio is weighted by the two input volumes. Changing the output amount preserves that ratio, including when a callback uses `setOutput(id, amount)`.
+
 Register `FoodSafety.onMix(callback)` or `FoodSafety.onFilter(callback)` to handle both default processing and script recipes. Each callback receives the batch the machine is about to process.
 
 | Batch member | Behavior |
@@ -53,12 +55,12 @@ FoodSafety.onMix(batch => {
 | Drink member | Behavior |
 | --- | --- |
 | `getItem()`, `getItemId()` | A copy of the consumed item and its registry ID. |
-| `parts(entityId)`, `getEntityParts()` | The share of one entity type, or a map of shares grouped by known entity types. |
+| `parts(entityId)`, `getEntityParts()` | The contribution in mB of one entity type, or a map of contributions grouped by known entity types. Individual players and maids are grouped by their recorded entity type in these queries. |
 | `getMakers()` | Complete list of maker entries, with `id()`, `entityType()`, `name()`, and `parts()`. UUID and name are present for individual makers. The entry's `parts()` is the stored ratio in millionths, where 1,000,000 is 100%. |
 | `getTotalParts()`, `getUnsignedParts()` | Serving volume in mB, and the volume left unsigned (at least zero). |
 | `effect(id, ticks, amplifier)` | Applies a status effect to the drinker. Duration is in ticks, with 20 ticks per second. Amplifier 0 means level I. |
 
-The following gives speed for grape juice and regeneration for wine when at least 25% of the drink came from villagers.
+The following gives speed for grape juice and regeneration for wine when the villager contribution reaches 25% of the serving volume. For a 250 mB cocktail with 500 mB of villager contribution, `parts('minecraft:villager')` returns 500 and `getTotalParts()` returns 250. See the [recipe inheritance rules](../README.md#brewing-and-cocktails) for which Tavern recipes carry maker records to their output.
 
 ```js
 FoodSafety.onDrink(drink => {

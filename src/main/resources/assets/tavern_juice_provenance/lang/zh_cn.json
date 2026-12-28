@@ -1,4 +1,8 @@
 {
+  "config.jade.plugin_tavern_juice_provenance.machine_makers": "机器制作者摘要",
+  "jade.tavern_juice_provenance.input_1": "输入槽 1 的制作者",
+  "jade.tavern_juice_provenance.input_2": "输入槽 2 的制作者",
+  "jade.tavern_juice_provenance.output": "输出槽的制作者",
   "itemGroup.tavern_juice_provenance.food_safety": "森罗酒馆：食品安全",
   "block.tavern_juice_provenance.juice_mixer": "果汁混合器",
   "block.tavern_juice_provenance.juice_filter": "果汁过滤器",

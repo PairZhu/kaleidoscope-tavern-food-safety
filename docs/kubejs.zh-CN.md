@@ -24,6 +24,8 @@ FoodSafety.filter('kaleidoscope_tavern:grape_juice', 250,
 
 ## 修改产物
 
+混合器仍会把流体送入流体 ID 和全部组件（包括制作者）都匹配的罐。该罐满后会拒收同一批原料。脚本配方每次按声明的用量处理，并按两种原料的消耗量计算制作者比例。改变产物用量时会保留这个比例，包括通过回调调用 `setOutput(id, amount)` 修改用量。
+
 注册 `FoodSafety.onMix(callback)` 或 `FoodSafety.onFilter(callback)`，可同时处理内置工艺和脚本配方的产物。回调会收到机器即将处理的这一批原料和预定产物。
 
 | 批次接口 | 行为 |
@@ -53,12 +55,12 @@ FoodSafety.onMix(batch => {
 | 饮品接口 | 行为 |
 | --- | --- |
 | `getItem()`、`getItemId()` | 返回饮用前的物品副本及其注册 ID。 |
-| `parts(entityId)`、`getEntityParts()` | 查询指定实体类型的份额，或返回按已知实体类型汇总的份额映射。 |
+| `parts(entityId)`、`getEntityParts()` | 查询指定实体类型贡献了多少 mB，或返回按已知实体类型汇总的贡献量。此前按 UUID 分别记录的玩家和女仆在此按各自的实体类型汇总。 |
 | `getMakers()` | 返回完整名单。每个条目提供 `id()`、`entityType()`、`name()`、`parts()`。按个人记录的条目保存 UUID 和名字。条目的 `parts()` 返回存储的百万分比，1,000,000 代表 100%。 |
 | `getTotalParts()`、`getUnsignedParts()` | 返回单份饮品的 mB 数及未署名量，后者最低为零。 |
 | `effect(id, ticks, amplifier)` | 给饮用者施加状态效果。时长单位是刻，20 刻为 1 秒。强度参数 0 代表 I 级。 |
 
-以下示例在村民份额至少为 25% 时，让果汁提供速度、葡萄酒提供再生。
+以下示例在村民的贡献量达到单份饮品液量的 25% 时，让果汁提供速度、葡萄酒提供再生。如果村民给一杯 250 mB 的鸡尾酒贡献了 500 mB，`parts('minecraft:villager')` 返回 500，`getTotalParts()` 返回 250。关于哪些配方会把署名传给成品，请参阅[酿酒和鸡尾酒](../README.zh-CN.md#酿酒和鸡尾酒)。
 
 ```js
 FoodSafety.onDrink(drink => {

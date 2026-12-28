@@ -2,6 +2,11 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.25
+
+- Jade shows the top makers for signed tanks in the mixer and filter.
+- Documented cocktail concentration, Tavern recipe inheritance, and KubeJS share units in both languages.
+
 ## 0.1.24
 
 - Store maker ratios in millionths and preserve them during bottling and fluid transfer. KubeJS contribution queries can return fractional mB.
