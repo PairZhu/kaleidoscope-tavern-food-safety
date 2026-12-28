@@ -50,8 +50,10 @@ public final class MakerListRecipe extends CustomRecipe {
 
         ItemStack drink = input.getItem(ingredients.drinkSlot());
         ItemStack medium = input.getItem(ingredients.mediumSlot());
-        List<Component> lines = JuiceData.sortedMakers(drink.get(TavernJuice.MAKERS.get()))
-                .<Component>map(JuiceData::makerLine).toList();
+        Shares shares = JuiceData.itemMakers(drink);
+        if (shares == null) return ItemStack.EMPTY;
+        List<Component> lines = JuiceData.sortedMakers(shares)
+                .<Component>map(maker -> JuiceData.makerLine(maker, shares.referenceMb())).toList();
         if (medium.is(Items.BOOK)) return writeBook(lines);
 
         ItemStack result = medium.copyWithCount(1);
@@ -88,7 +90,7 @@ public final class MakerListRecipe extends CustomRecipe {
         for (int slot = 0; slot < input.size(); slot++) {
             ItemStack stack = input.getItem(slot);
             if (stack.isEmpty()) continue;
-            if (stack.has(TavernJuice.MAKERS.get())) {
+            if (JuiceData.itemMakers(stack) != null) {
                 if (drinkSlot != -1) return null;
                 drinkSlot = slot;
             } else if (isBlankMedium(stack, registries)) {

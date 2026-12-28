@@ -1,6 +1,8 @@
 package dev.tavernjuice;
 
+import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
+import com.github.ysbbbbbb.kaleidoscopetavern.item.JuiceBucketItem;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.UUIDUtil;
@@ -13,6 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
@@ -25,7 +28,7 @@ public final class JuiceData {
             UUIDUtil.CODEC.optionalFieldOf("uuid").forGetter(StoredMaker::uuid),
             ResourceLocation.CODEC.optionalFieldOf("entity_type").forGetter(StoredMaker::entityType),
             Codec.string(0, 256).optionalFieldOf("name").forGetter(StoredMaker::name),
-            Codec.intRange(1, Shares.SCALE).fieldOf("parts").forGetter(StoredMaker::parts)
+            Codec.intRange(1, Integer.MAX_VALUE).fieldOf("parts").forGetter(StoredMaker::parts)
     ).apply(instance, StoredMaker::new));
     private static final Codec<Shares.Maker> MAKER_CODEC =
             STORED_MAKER.comapFlatMap(StoredMaker::decode, StoredMaker::encode);
@@ -53,9 +56,10 @@ public final class JuiceData {
                 .sorted(Comparator.comparingInt(Shares.Maker::parts).reversed().thenComparing(Shares.Maker::key));
     }
 
-    public static MutableComponent makerLine(Shares.Maker maker) {
+    public static MutableComponent makerLine(Shares.Maker maker, int referenceMb) {
         return Component.translatable("tooltip.tavern_juice_provenance.share", makerName(maker),
-                BigDecimal.valueOf(maker.parts(), 4).stripTrailingZeros().toPlainString());
+                BigDecimal.valueOf(maker.parts() * 100L).divide(BigDecimal.valueOf(referenceMb), 2,
+                        RoundingMode.HALF_UP).stripTrailingZeros().toPlainString());
     }
 
     public static Component makerName(Shares.Maker maker) {
@@ -64,17 +68,30 @@ public final class JuiceData {
         return Component.translatableWithFallback(type.toLanguageKey("entity"), type.toString());
     }
 
-    public static final Codec<Shares> CODEC = MAKER_CODEC.listOf(1, Shares.MAX_STORED_MAKERS)
-            .comapFlatMap(JuiceData::decode, Shares::makers);
+    private static final Codec<List<Shares.Maker>> MAKERS = MAKER_CODEC.listOf(1, Shares.MAX_STORED_MAKERS);
+    private static final Codec<Shares> VOLUME_CODEC = RecordCodecBuilder.<StoredShares>create(instance -> instance.group(
+            MAKERS.fieldOf("makers").forGetter(StoredShares::makers),
+            Codec.intRange(1, Integer.MAX_VALUE).fieldOf("reference_mb").forGetter(StoredShares::referenceMb)
+    ).apply(instance, StoredShares::new)).comapFlatMap(
+            stored -> decode(stored.makers(), stored.referenceMb()),
+            shares -> new StoredShares(shares.makers(), shares.referenceMb()));
+    private static final Codec<Shares> LEGACY_CODEC = MAKERS.comapFlatMap(
+            makers -> makers.stream().mapToLong(Shares.Maker::parts).sum() <= Shares.LEGACY_SCALE
+                    ? decode(makers, Shares.LEGACY_SCALE) : DataResult.error(() -> "Invalid legacy maker shares"),
+            Shares::makers);
+    public static final Codec<Shares> CODEC = Codec.either(VOLUME_CODEC, LEGACY_CODEC)
+            .xmap(value -> value.map(shares -> shares, shares -> shares), Either::left);
+
+    private record StoredShares(List<Shares.Maker> makers, int referenceMb) {}
 
     private static final Set<String> GRAPE_JUICES = Set.of(
             "grape_juice", "ice_grape_juice", "gold_grape_juice", "green_grape_juice");
 
     private JuiceData() {}
 
-    private static DataResult<Shares> decode(List<Shares.Maker> makers) {
+    private static DataResult<Shares> decode(List<Shares.Maker> makers, int referenceMb) {
         try {
-            return DataResult.success(new Shares(makers));
+            return DataResult.success(new Shares(makers, referenceMb));
         } catch (IllegalArgumentException exception) {
             return DataResult.error(exception::getMessage);
         }
@@ -117,8 +134,25 @@ public final class JuiceData {
 
     public static void copyMakers(FluidStack source, ItemStack result) {
         if (!result.isEmpty() && isGrapeJuice(source)) {
-            Shares shares = makers(source);
-            if (shares != null) result.set(component(), shares);
+            copyMakers(source, result, servingMb(result));
         }
     }
+
+    public static void copyMakers(FluidStack source, ItemStack result, int amount) {
+        Shares shares = makers(source);
+        if (shares != null && !result.isEmpty()) {
+            result.set(component(), shares.atVolume(amount));
+        }
+    }
+
+    public static int servingMb(ItemStack item) {
+        return item.getItem() instanceof JuiceBucketItem ? Shares.BUCKET_MB : Shares.BOTTLE_MB;
+    }
+
+    public static Shares itemMakers(ItemStack item) {
+        Shares shares = item.get(component());
+        return shares == null || shares.referenceMb() != Shares.LEGACY_SCALE
+                ? shares : shares.atVolume(servingMb(item));
+    }
+
 }

@@ -2,6 +2,10 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.19
+
+- Track maker contributions in whole millibuckets. Shakers add contributions, so the displayed total can exceed 100%.
+
 ## 0.1.18
 
 - Remove the add-on's four bottled grape-juice blocks. Machine taps use Create filling recipes for existing drink bottles.

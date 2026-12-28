@@ -150,17 +150,17 @@ public final class FoodSafetyScripts {
         private Drink(LivingEntity consumer, ItemStack item) {
             this.consumer = consumer;
             this.item = item.copy();
-            this.shares = item.get(JuiceData.component());
+            this.shares = JuiceData.itemMakers(item);
         }
 
         public ItemStack getItem() { return item.copy(); }
 
         public String getItemId() { return BuiltInRegistries.ITEM.getKey(item.getItem()).toString(); }
 
-        public int getTotalParts() { return Shares.SCALE; }
+        public int getTotalParts() { return shares == null ? JuiceData.servingMb(item) : shares.referenceMb(); }
 
         public int getUnsignedParts() {
-            return Shares.SCALE - getMakers().stream().mapToInt(Shares.Maker::parts).sum();
+            return Math.max(0, getTotalParts() - getMakers().stream().mapToInt(Shares.Maker::parts).sum());
         }
 
         public List<Shares.Maker> getMakers() { return shares == null ? List.of() : shares.makers(); }

@@ -20,7 +20,7 @@ abstract class FluidBucketWrapperMixin {
         FluidStack fluid = callback.getReturnValue();
         if (JuiceData.isGrapeJuice(fluid)) {
             Shares shares = getContainer().get(JuiceData.component());
-            if (shares != null) fluid.set(JuiceData.component(), shares);
+            if (shares != null) fluid.set(JuiceData.component(), shares.reduced());
         }
     }
 }

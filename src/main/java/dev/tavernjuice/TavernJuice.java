@@ -116,12 +116,12 @@ public final class TavernJuice {
     }
 
     private static void addTooltip(ItemTooltipEvent event) {
-        Shares shares = event.getItemStack().get(MAKERS.get());
+        Shares shares = JuiceData.itemMakers(event.getItemStack());
         if (shares == null) return;
         event.getToolTip().add(Component.translatable("tooltip.tavern_juice_provenance.makers")
                 .withStyle(ChatFormatting.GRAY));
         JuiceData.sortedMakers(shares).limit(3).forEach(maker ->
-                event.getToolTip().add(JuiceData.makerLine(maker).withStyle(ChatFormatting.GRAY)));
+                event.getToolTip().add(JuiceData.makerLine(maker, shares.referenceMb()).withStyle(ChatFormatting.GRAY)));
         if (shares.makers().size() > 3) {
             event.getToolTip().add(Component.literal("…").withStyle(ChatFormatting.GRAY));
         }

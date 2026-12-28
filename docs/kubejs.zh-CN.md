@@ -48,21 +48,21 @@ FoodSafety.onMix(batch => {
 
 ## 饮用效果
 
-生物喝完受支持的森罗酒馆饮品后会触发 `FoodSafety.onDrink(callback)`。份额用百万分之一为单位。未署名饮品的各实体类型份额都是零。旧存档中只记录 UUID 的条目仍在完整名单里，按实体类型查询时无法统计这些条目。
+生物喝完受支持的森罗酒馆饮品后会触发 `FoodSafety.onDrink(callback)`。每一整数份额代表 1 mB 的贡献，浓缩鸡尾酒的制作者份额总和可以超过成品液量。未署名饮品的各实体类型份额都是零。旧存档中只记录 UUID 的条目仍在完整名单里，按实体类型查询时无法统计这些条目。
 
 | 饮品接口 | 行为 |
 | --- | --- |
 | `getItem()`、`getItemId()` | 返回饮用前的物品副本及其注册 ID。 |
 | `parts(entityId)`、`getEntityParts()` | 查询指定实体类型的份额，或返回按已知实体类型汇总的份额映射。 |
 | `getMakers()` | 返回完整名单。每个条目提供 `id()`、`entityType()`、`name()`、`parts()`。按个人记录的条目保存 UUID 和名字。 |
-| `getTotalParts()`、`getUnsignedParts()` | 返回总份额和未署名份额。 |
+| `getTotalParts()`、`getUnsignedParts()` | 返回单份饮品的 mB 数及未署名量，后者最低为零。 |
 | `effect(id, ticks, amplifier)` | 给饮用者施加状态效果。时长单位是刻，20 刻为 1 秒。强度参数 0 代表 I 级。 |
 
 以下示例在村民份额至少为 25% 时，让果汁提供速度、葡萄酒提供再生。
 
 ```js
 FoodSafety.onDrink(drink => {
-  if (drink.parts('minecraft:villager') < 250000) return
+  if (drink.parts('minecraft:villager') * 4 < drink.getTotalParts()) return
 
   const id = drink.getItemId()
   if (id === 'kaleidoscope_tavern:grape_bucket') {

@@ -48,21 +48,21 @@ FoodSafety.onMix(batch => {
 
 ## Effects after drinking
 
-`FoodSafety.onDrink(callback)` runs after a living entity finishes a supported Tavern drink. Read shares as integers out of `1_000_000`. An unsigned drink has zero share for every entity type. Older UUID-only entries are still included in the full maker list and have no entity type to query.
+`FoodSafety.onDrink(callback)` runs after a living entity finishes a supported Tavern drink. Each integer part represents 1 mB of contribution. A concentrated cocktail can have more maker parts than its own volume. An unsigned drink has zero share for every entity type. Older UUID-only entries are still included in the full maker list and have no entity type to query.
 
 | Drink member | Behavior |
 | --- | --- |
 | `getItem()`, `getItemId()` | A copy of the consumed item and its registry ID. |
 | `parts(entityId)`, `getEntityParts()` | The share of one entity type, or a map of shares grouped by known entity types. |
 | `getMakers()` | Complete list of maker entries, with `id()`, `entityType()`, `name()`, and `parts()`. UUID and name are present for individual makers. |
-| `getTotalParts()`, `getUnsignedParts()` | Total possible shares and the share that has no maker record. |
+| `getTotalParts()`, `getUnsignedParts()` | Serving volume in mB, and the volume left unsigned (at least zero). |
 | `effect(id, ticks, amplifier)` | Applies a status effect to the drinker. Duration is in ticks, with 20 ticks per second. Amplifier 0 means level I. |
 
 The following gives speed for grape juice and regeneration for wine when at least 25% of the drink came from villagers.
 
 ```js
 FoodSafety.onDrink(drink => {
-  if (drink.parts('minecraft:villager') < 250000) return
+  if (drink.parts('minecraft:villager') * 4 < drink.getTotalParts()) return
 
   const id = drink.getItemId()
   if (id === 'kaleidoscope_tavern:grape_bucket') {

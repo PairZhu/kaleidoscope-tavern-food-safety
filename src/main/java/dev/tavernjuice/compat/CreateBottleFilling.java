@@ -33,8 +33,7 @@ public final class CreateBottleFilling {
             if (bottle.getCount() != 1 || !(bottle.getItem() instanceof DrinkBlockItem item)
                     || !(item.getBlock() instanceof DrinkBlock)) continue;
 
-            var makers = JuiceData.makers(fluid);
-            if (makers != null) bottle.set(JuiceData.component(), makers);
+            JuiceData.copyMakers(fluid, bottle, ingredient.amount());
             return new Result(fluid.copyWithAmount(ingredient.amount()), bottle);
         }
         return null;

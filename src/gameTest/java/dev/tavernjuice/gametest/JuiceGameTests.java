@@ -76,11 +76,11 @@ public final class JuiceGameTests {
         for (int i = 0; i < drinks.length; i++) {
             var stack = new ItemStack(BuiltInRegistries.ITEM.get(
                     ResourceLocation.fromNamespaceAndPath("kaleidoscope_tavern", drinks[i])));
-            if (i < 2) stack.set(JuiceData.component(), FIRST);
+            if (i < 2) stack.set(JuiceData.component(), FIRST.atVolume(250));
             ingredients.setStackInSlot(i, stack);
         }
         var shakerItem = (ShakerItem) shaker.getItem();
-        var expected = new Shares(List.of(new Shares.Maker(new UUID(0, 1), "Player", 666_667)));
+        var expected = new Shares(List.of(new Shares.Maker(new UUID(0, 1), "Player", 500)), 250);
         BlockPos relative = new BlockPos(2, 2, 2);
         BlockPos pos = test.absolutePos(relative);
         for (int ticks : new int[]{30, 75, 90}) {
@@ -237,25 +237,25 @@ public final class JuiceGameTests {
         test.assertTrue(tub.press(player, 1) && tub.press(player, 1), "player press failed");
         test.assertTrue(tub.press(villager, 1), "first villager press failed");
         test.assertTrue(tub.press(otherVillager, 1), "second villager press failed");
-        assertParts(test, tub.getFluid().getFluid(), List.of(500_000, 500_000));
-        var makers = JuiceData.makers(tub.getFluid().getFluid()).makers();
+        assertParts(test, tub.getFluid().getFluid(), List.of(250, 250));
+        var makers = JuiceData.makers(tub.getFluid().getFluid()).atVolume(tub.getFluid().getFluidAmount()).makers();
         test.assertTrue(makers.contains(new Shares.Maker(player.getUUID(), "minecraft:player",
-                player.getGameProfile().getName(), 500_000)), "player UUID and account name");
-        test.assertTrue(makers.contains(new Shares.Maker(null, "minecraft:villager", null, 500_000)),
+                player.getGameProfile().getName(), 250)), "player UUID and account name");
+        test.assertTrue(makers.contains(new Shares.Maker(null, "minecraft:villager", null, 250)),
                 "both villagers contributed under the entity type alone");
         var legacy = new com.google.gson.JsonArray();
         legacy.add(com.google.gson.JsonParser.parseString(
                 "{\"uuid\":[0,0,0,1],\"name\":\"Player\",\"parts\":1000000}"));
-        test.assertValueEqual(JuiceData.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, legacy).getOrThrow(),
+        test.assertValueEqual(JuiceData.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, legacy).getOrThrow().atVolume(1000),
                 FIRST, "legacy UUID-only provenance");
         villager.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
         for (int i = 0; i < 4; i++) test.assertTrue(tub.press(villager, 1), "press with boots failed");
-        assertParts(test, tub.getFluid().getFluid(), List.of(250_000, 250_000));
+        assertParts(test, tub.getFluid().getFluid(), List.of(250, 250));
 
         var signed = JuiceData.makers(tub.getFluid().getFluid());
         var filled = FluidUtil.tryFillContainer(new ItemStack(Items.BUCKET), tub.getFluid(), 1000, null, true);
         test.assertTrue(filled.isSuccess(), "normal bucket fill failed");
-        test.assertValueEqual(filled.getResult().get(JuiceData.component()), signed, "normal bucket provenance");
+        test.assertValueEqual(filled.getResult().get(JuiceData.component()), signed.atVolume(1000), "normal bucket provenance");
         var registries = test.getLevel().registryAccess();
         var reloaded = ItemStack.parseOptional(registries, (CompoundTag) filled.getResult().save(registries));
         var offlineMaker = reloaded.get(JuiceData.component()).makers().stream()
@@ -303,7 +303,7 @@ public final class JuiceGameTests {
                     "kaleidoscope_tavern", "barrel/wine"), recipes), "bundled wine recipe mismatch");
             test.assertFalse(BuiltinBrewing.isUnmodified(ResourceLocation.fromNamespaceAndPath(
                     "kaleidoscope_tavern", "barrel/absent"), recipes), "non-bundled recipe accepted");
-            test.assertValueEqual(signed.getOutput().getStackInSlot(0).get(JuiceData.component()), half, "brewed provenance");
+            test.assertValueEqual(signed.getOutput().getStackInSlot(0).get(JuiceData.component()), half.atVolume(250), "brewed provenance");
             test.assertTrue(!plain.getOutput().getStackInSlot(0).has(JuiceData.component()), "unsigned wine was signed");
 
             signed.getOutput().getStackInSlot(0).setCount(2);
@@ -318,13 +318,13 @@ public final class JuiceGameTests {
             test.assertTrue(carrier.isRemoved(), "item carrier not consumed");
             var origin = test.absolutePos(bottle);
             var drops = test.getLevel().getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(origin).inflate(1));
-            test.assertTrue(drops.stream().anyMatch(item -> half.equals(item.getItem().get(JuiceData.component()))),
+            test.assertTrue(drops.stream().anyMatch(item -> half.atVolume(250).equals(item.getItem().get(JuiceData.component()))),
                     "dropped bottle lost provenance");
             test.setBlock(bottle, ModBlocks.EMPTY_BOTTLE.get());
             signed.doTapExtract(test.getLevel(), test.absolutePos(tap));
             DrinkBlockEntity drink = test.getBlockEntity(bottle);
             var filled = drink.removeItem();
-            test.assertValueEqual(filled.get(JuiceData.component()), half, "last placed bottle provenance");
+            test.assertValueEqual(filled.get(JuiceData.component()), half.atVolume(250), "last placed bottle provenance");
             test.assertValueEqual(BottleBlockItem.getBrewLevel(filled), brewLevel, "placed bottle quality");
         });
     }
@@ -400,7 +400,7 @@ public final class JuiceGameTests {
                 .thenWaitUntil(() -> test.assertTrue(barrel.isBrewing(), "pumped juice did not brew, open=" + barrel.isOpen()
                         + ", removed=" + barrel.isRemoved() + ", volume=" + barrel.getFluid().getFluidAmount()))
                 .thenExecute(() -> test.assertValueEqual(
-                        barrel.getOutput().getStackInSlot(0).get(JuiceData.component()), half, "pumped wine provenance"))
+                        barrel.getOutput().getStackInSlot(0).get(JuiceData.component()), half.atVolume(250), "pumped wine provenance"))
                 .thenSucceed();
     }
 
@@ -430,7 +430,7 @@ public final class JuiceGameTests {
         for (int i = 0; i < 2; i++) {
             var filled = FluidUtil.tryFillContainer(new ItemStack(Items.BUCKET), output, 1000, null, true);
             test.assertTrue(filled.isSuccess(), "mixed juice did not fill a bucket");
-            test.assertValueEqual(filled.getResult().get(JuiceData.component()), shares, "pumped bucket provenance");
+            test.assertValueEqual(filled.getResult().get(JuiceData.component()), shares.atVolume(1000), "pumped bucket provenance");
             test.assertTrue(barrel.addFluid(player, filled.getResult()), "Tavern refused mixed juice bucket");
         }
     }
@@ -453,10 +453,10 @@ public final class JuiceGameTests {
         tub.addIngredient(new ItemStack(ModItems.GRAPE.get(), 3));
         test.assertTrue(tub.press(first, 1) && tub.press(second, 1) && tub.press(first, 1),
                 "named maids can press grapes");
-        var makers = JuiceData.makers(tub.getFluid().getFluid()).makers();
+        var makers = JuiceData.makers(tub.getFluid().getFluid()).atVolume(tub.getFluid().getFluidAmount()).makers();
         test.assertValueEqual(makers.size(), 2, "one maker per maid");
-        test.assertTrue(makers.contains(new Shares.Maker(first.getUUID(), "touhou_little_maid:maid", "Reimu", 666_667)), "first maid");
-        test.assertTrue(makers.contains(new Shares.Maker(second.getUUID(), "touhou_little_maid:maid", "Marisa", 333_333)), "second maid");
+        test.assertTrue(makers.contains(new Shares.Maker(first.getUUID(), "touhou_little_maid:maid", "Reimu", 250)), "first maid");
+        test.assertTrue(makers.contains(new Shares.Maker(second.getUUID(), "touhou_little_maid:maid", "Marisa", 125)), "second maid");
         test.succeed();
     }
 
@@ -472,12 +472,14 @@ public final class JuiceGameTests {
                 new Shares.Maker(new UUID(0, 5), "Eve", 75_000),
                 new Shares.Maker(new UUID(0, 6), "Frank", 50_000),
                 new Shares.Maker(new UUID(0, 7), "Grace", 25_000),
-                new Shares.Maker(new UUID(0, 8), "Helen", 10_000)));
-        var expectedLines = JuiceData.sortedMakers(shares).map(maker -> JuiceData.makerLine(maker).getString()).toList();
+                new Shares.Maker(new UUID(0, 8), "Helen", 10_000)), 1_000_000);
         var wine = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("kaleidoscope_tavern", "wine"));
         for (var item : List.of(ModItems.GRAPE_BUCKET.get(), wine)) {
             var drink = new ItemStack(item, 2);
-            drink.set(JuiceData.component(), shares);
+            var serving = shares.atVolume(JuiceData.servingMb(drink));
+            var expectedLines = JuiceData.sortedMakers(serving)
+                    .map(maker -> JuiceData.makerLine(maker, serving.referenceMb()).getString()).toList();
+            drink.set(JuiceData.component(), serving);
             drink.set(DataComponents.CUSTOM_NAME, Component.literal("Keep this name"));
             var input = CraftingInput.of(2, 1, List.of(drink, new ItemStack(Items.BOOK)));
             var recipe = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level)
@@ -610,7 +612,7 @@ public final class JuiceGameTests {
                 test.assertValueEqual(drops.size(), 1, "one bottle of wine");
                 var bottled = drops.getFirst();
                 test.assertValueEqual(BottleBlockItem.getBrewLevel(bottled), 6, "reserve wine quality");
-                test.assertTrue(java.util.Objects.equals(bottled.get(JuiceData.component()), mixer ? FIRST : null),
+                test.assertTrue(java.util.Objects.equals(bottled.get(JuiceData.component()), mixer ? FIRST.atVolume(250) : null),
                         "mixing preserves and filtering clears maker shares");
                 test.assertValueEqual(output.getFluidInTank(0).getAmount(), mixer ? 1750 : 750, "exact wine volume");
             });
@@ -657,7 +659,7 @@ public final class JuiceGameTests {
                 ResourceLocation.fromNamespaceAndPath("kaleidoscope_tavern", "wine")));
         var signer = Shares.entity("minecraft:villager");
         juice.set(JuiceData.component(), signer);
-        wine.set(JuiceData.component(), signer);
+        wine.set(JuiceData.component(), signer.atVolume(250));
         var bus = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
         bus.post(new net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Finish(
                 player, juice, 0, new ItemStack(Items.BUCKET)));
@@ -671,7 +673,7 @@ public final class JuiceGameTests {
     private static void assertParts(GameTestHelper test, FluidStack fluid, List<Integer> expected) {
         var shares = JuiceData.makers(fluid);
         test.assertTrue(shares != null, "pressed juice has no makers");
-        test.assertValueEqual(shares.makers().stream().map(Shares.Maker::parts).toList(), expected, "pressed proportions");
+        test.assertValueEqual(shares.atVolume(fluid.getAmount()).makers().stream().map(Shares.Maker::parts).toList(), expected, "pressed proportions");
     }
 
     private static FluidStack juice(int amount, Shares makers) {

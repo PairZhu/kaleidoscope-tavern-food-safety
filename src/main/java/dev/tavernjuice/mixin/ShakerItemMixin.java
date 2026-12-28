@@ -52,8 +52,8 @@ abstract class ShakerItemMixin {
         if (result.isEmpty()) return result;
         var storage = ShakerItem.getStorage(shaker);
         var component = JuiceData.component();
-        Shares shares = Shares.combineCocktail(storage.getStackInSlot(0).get(component),
-                storage.getStackInSlot(1).get(component), storage.getStackInSlot(2).get(component),
+        Shares shares = Shares.combineCocktail(JuiceData.itemMakers(storage.getStackInSlot(0)),
+                JuiceData.itemMakers(storage.getStackInSlot(1)), JuiceData.itemMakers(storage.getStackInSlot(2)),
                 FoodSafetyConfig.MAX_MAKERS.get());
         if (shares == null) return result;
         ItemStack signed = result.copy();
