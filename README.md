@@ -33,7 +33,6 @@ The tooltip shows up to three makers. Craft a signed drink with a regular book o
 - The mixer takes equal volumes from both inputs. The default unit is 250 mB per side, and each operation processes as many whole units as will fit. The fluid and all components other than makers must match. An existing output can accept more only when it matches the new output, including makers. Incoming fluid first tops up an input with the same components, or, if no input matches, fills an empty tank. When the matching tank is full, further fluid of that batch is refused.
 - The filter transfers as much as fits and strips the maker component. It waits if the output is full or the cleaned fluid would be incompatible with what's already there.
 - In JEI, open **Uses** on either machine to see the built-in rules illustrated with four grape juices. The mixer examples use default settings. The filter shows a 1,000 mB example. Server-specific KubeJS rules can change the actual process.
-- With Jade installed on both the client and server, looking at either machine shows the top three makers for each signed tank. An ellipsis indicates more makers. Empty tanks and unsigned fluids have no maker summary.
 - Attach a Tavern tap to the colored front and place a **Tavern empty bottle block** directly below the tap. Right-click the tap or trigger it with redstone.
 
 When Create is installed, machine taps use the active Create filling recipes that turn a Tavern empty bottle into one guaranteed placeable Tavern drink. The recipe determines the amount and the resulting bottle, including its quality. For example, Create: Gears and Tavern can fill a bottle of reserve wine from 250 mB.
@@ -64,10 +63,10 @@ Use the [KubeJS API guide](docs/kubejs.md) to define custom machine recipes, cha
 
 ## Building from source
 
-Use Java 21 and run the Gradle wrapper from the repository root. The build compiles against local Tavern, KubeJS, Rhino, JEI, Jade, and Create JARs.
+Use Java 21 and run the Gradle wrapper from the repository root. The build compiles against local Tavern, KubeJS, Rhino, JEI, and Create JARs.
 
 ```powershell
-.\gradlew.bat build "-PtavernJar=D:/mods/kaleidoscopetavern-1.2.0-neoforge+mc1.21.1.jar" "-PkubejsJar=D:/mods/kubejs-neoforge-2101.7.2-build.368.jar" "-PrhinoJar=D:/mods/rhino-2101.2.7-build.85.jar" "-PjeiJar=D:/mods/jei-1.21.1-neoforge-19.57.0.451.jar" "-PjadeJar=D:/mods/Jade-1.21.1-NeoForge-15.10.6.jar" "-PcreateJar=D:/mods/create-1.21.1-6.0.10.jar"
+.\gradlew.bat build "-PtavernJar=D:/mods/kaleidoscopetavern-1.2.0-neoforge+mc1.21.1.jar" "-PkubejsJar=D:/mods/kubejs-neoforge-2101.7.2-build.368.jar" "-PrhinoJar=D:/mods/rhino-2101.2.7-build.85.jar" "-PjeiJar=D:/mods/jei-1.21.1-neoforge-19.57.0.451.jar" "-PcreateJar=D:/mods/create-1.21.1-6.0.10.jar"
 ```
 
 Find the release JAR in `build/libs`. For local development, you can set `gameModsDir=D:/path/to/instance/mods` in `local.properties`. A successful `build` then overwrites the installed add-on JAR and removes copies under its old filenames. Use `-PtavernJar` to select a different 1.2.x build explicitly.

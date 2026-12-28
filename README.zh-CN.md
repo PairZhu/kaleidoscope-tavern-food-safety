@@ -33,7 +33,6 @@
 - 混合器从两侧取等量液体。默认每份从每侧取 250 mB，一次处理输出空间允许的全部整份。流体和制作者以外的所有组件必须相同。若输出罐已有产物，新产物只有在所有组件也完全匹配时才会并入。灌入时先补足组件完全一致的输入罐，只有找不到匹配的输入罐时才选空罐。匹配的罐满了就拒收相同批次。
 - 过滤器按可用空间转移液体并清除制作者组件。输出罐满了或清理后的流体无法并入时，待处理液体会留在输入罐。
 - 在 JEI 中查看机器的**用途**可看到相应配方。四种葡萄汁用来展示内置规则，混合器使用默认处理量，过滤器以 1,000 mB 的转移量为例。服务器上的 KubeJS 规则可以改变实际工艺。
-- 客户端和服务端都安装 Jade 后，看向任一台机器即可查看各储罐占比最高的三位制作者。超过三位时显示省略号。空罐和未署名的流体省略摘要。
 - 把森罗酒馆龙头装在机器的彩色正面，在龙头正下方放置**森罗酒馆的空瓶方块**。右键或用红石触发。
 
 安装机械动力后，机器龙头会读取当前生效的灌装配方，匹配以森罗酒馆空瓶为原料、固定产出一瓶可放置饮品的配方。液量、成品酒瓶和品质由配方决定。例如 Create: Gears and Tavern 的典藏葡萄酒每瓶消耗 250 mB。
@@ -64,10 +63,10 @@
 
 ## 从源码构建
 
-使用 Java 21，在仓库根目录运行 Gradle Wrapper。构建使用本地的 Tavern、KubeJS、Rhino、JEI、Jade 和 Create JAR。
+使用 Java 21，在仓库根目录运行 Gradle Wrapper。构建使用本地的 Tavern、KubeJS、Rhino、JEI 和 Create JAR。
 
 ```powershell
-.\gradlew.bat build "-PtavernJar=D:/mods/kaleidoscopetavern-1.2.0-neoforge+mc1.21.1.jar" "-PkubejsJar=D:/mods/kubejs-neoforge-2101.7.2-build.368.jar" "-PrhinoJar=D:/mods/rhino-2101.2.7-build.85.jar" "-PjeiJar=D:/mods/jei-1.21.1-neoforge-19.57.0.451.jar" "-PjadeJar=D:/mods/Jade-1.21.1-NeoForge-15.10.6.jar" "-PcreateJar=D:/mods/create-1.21.1-6.0.10.jar"
+.\gradlew.bat build "-PtavernJar=D:/mods/kaleidoscopetavern-1.2.0-neoforge+mc1.21.1.jar" "-PkubejsJar=D:/mods/kubejs-neoforge-2101.7.2-build.368.jar" "-PrhinoJar=D:/mods/rhino-2101.2.7-build.85.jar" "-PjeiJar=D:/mods/jei-1.21.1-neoforge-19.57.0.451.jar" "-PcreateJar=D:/mods/create-1.21.1-6.0.10.jar"
 ```
 
 发布 JAR 位于 `build/libs`。本地开发可以在 `local.properties` 设置 `gameModsDir=D:/path/to/instance/mods`。构建成功后会覆盖已安装的附属模组并清理旧文件名的副本。要切换到其它 1.2.x 版本，使用 `-PtavernJar` 指定对应文件。
