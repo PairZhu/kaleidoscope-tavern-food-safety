@@ -157,23 +157,29 @@ public final class FoodSafetyScripts {
 
         public String getItemId() { return BuiltInRegistries.ITEM.getKey(item.getItem()).toString(); }
 
-        public int getTotalParts() { return shares == null ? JuiceData.servingMb(item) : shares.referenceMb(); }
+        public int getTotalParts() { return JuiceData.servingMb(item); }
 
-        public int getUnsignedParts() {
-            return Math.max(0, getTotalParts() - getMakers().stream().mapToInt(Shares.Maker::parts).sum());
+        public double getUnsignedParts() {
+            return contributionMb(Math.max(0, Shares.SCALE - getMakers().stream().mapToInt(Shares.Maker::parts).sum()));
         }
 
         public List<Shares.Maker> getMakers() { return shares == null ? List.of() : shares.makers(); }
 
-        public Map<String, Integer> getEntityParts() {
-            Map<String, Integer> parts = new LinkedHashMap<>();
+        public Map<String, Double> getEntityParts() {
+            Map<String, Integer> ratios = new LinkedHashMap<>();
             for (var maker : getMakers()) {
-                if (maker.entityType() != null) parts.merge(maker.entityType(), maker.parts(), Integer::sum);
+                if (maker.entityType() != null) ratios.merge(maker.entityType(), maker.parts(), Integer::sum);
             }
-            return parts;
+            Map<String, Double> contributions = new LinkedHashMap<>();
+            ratios.forEach((type, ratio) -> contributions.put(type, contributionMb(ratio)));
+            return contributions;
         }
 
-        public int parts(String entityType) { return getEntityParts().getOrDefault(entityType, 0); }
+        public double parts(String entityType) { return getEntityParts().getOrDefault(entityType, 0.0); }
+
+        private double contributionMb(int ratio) {
+            return (long) ratio * getTotalParts() / (double) Shares.SCALE;
+        }
 
         public void effect(String id, int ticks, int amplifier) {
             if (ticks <= 0 || amplifier < 0 || amplifier > 255) throw new IllegalArgumentException("Invalid effect duration or amplifier");

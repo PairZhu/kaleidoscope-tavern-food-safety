@@ -48,13 +48,13 @@ FoodSafety.onMix(batch => {
 
 ## Effects after drinking
 
-`FoodSafety.onDrink(callback)` runs after a living entity finishes a supported Tavern drink. Each integer part represents 1 mB of contribution. A concentrated cocktail can have more maker parts than its own volume. An unsigned drink has zero share for every entity type. Older UUID-only entries are still included in the full maker list and have no entity type to query.
+`FoodSafety.onDrink(callback)` runs after a living entity finishes a supported Tavern drink. Contribution queries return mB and can include fractions, such as 187.5 mB for a 75% share in a 250 mB bottle. A concentrated cocktail can have more maker parts than its own volume. An unsigned drink has zero share for every entity type. Older UUID-only entries are still included in the full maker list and have no entity type to query.
 
 | Drink member | Behavior |
 | --- | --- |
 | `getItem()`, `getItemId()` | A copy of the consumed item and its registry ID. |
 | `parts(entityId)`, `getEntityParts()` | The share of one entity type, or a map of shares grouped by known entity types. |
-| `getMakers()` | Complete list of maker entries, with `id()`, `entityType()`, `name()`, and `parts()`. UUID and name are present for individual makers. |
+| `getMakers()` | Complete list of maker entries, with `id()`, `entityType()`, `name()`, and `parts()`. UUID and name are present for individual makers. The entry's `parts()` is the stored ratio in millionths, where 1,000,000 is 100%. |
 | `getTotalParts()`, `getUnsignedParts()` | Serving volume in mB, and the volume left unsigned (at least zero). |
 | `effect(id, ticks, amplifier)` | Applies a status effect to the drinker. Duration is in ticks, with 20 ticks per second. Amplifier 0 means level I. |
 

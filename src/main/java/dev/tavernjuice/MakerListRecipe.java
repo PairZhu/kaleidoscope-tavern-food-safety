@@ -53,7 +53,7 @@ public final class MakerListRecipe extends CustomRecipe {
         Shares shares = JuiceData.itemMakers(drink);
         if (shares == null) return ItemStack.EMPTY;
         List<Component> lines = JuiceData.sortedMakers(shares)
-                .<Component>map(maker -> JuiceData.makerLine(maker, shares.referenceMb())).toList();
+                .<Component>map(JuiceData::makerLine).toList();
         if (medium.is(Items.BOOK)) return writeBook(lines);
 
         ItemStack result = medium.copyWithCount(1);

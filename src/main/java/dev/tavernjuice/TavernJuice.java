@@ -121,7 +121,7 @@ public final class TavernJuice {
         event.getToolTip().add(Component.translatable("tooltip.tavern_juice_provenance.makers")
                 .withStyle(ChatFormatting.GRAY));
         JuiceData.sortedMakers(shares).limit(3).forEach(maker ->
-                event.getToolTip().add(JuiceData.makerLine(maker, shares.referenceMb()).withStyle(ChatFormatting.GRAY)));
+                event.getToolTip().add(JuiceData.makerLine(maker).withStyle(ChatFormatting.GRAY)));
         if (shares.makers().size() > 3) {
             event.getToolTip().add(Component.literal("…").withStyle(ChatFormatting.GRAY));
         }

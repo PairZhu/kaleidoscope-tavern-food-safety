@@ -2,6 +2,10 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.24
+
+- Store maker ratios in millionths and preserve them during bottling and fluid transfer. KubeJS contribution queries can return fractional mB.
+
 ## 0.1.21
 
 - Preserve maker shares when wine leaves a barrel or bottle as fluid, passes through Create's Item Drain, and is bottled again at a Spout.

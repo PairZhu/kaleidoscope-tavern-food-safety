@@ -31,6 +31,6 @@ abstract class CreateWineEmptyingMixin {
     private static FluidStack tavernJuice$preserveMakers(EmptyingRecipe recipe, Operation<FluidStack> original,
                                                         @Share("makers") LocalRef<Shares> makers) {
         FluidStack fluid = original.call(recipe);
-        return JuiceData.withMakers(fluid, makers.get(), fluid.getAmount());
+        return JuiceData.withMakers(fluid, makers.get());
     }
 }

@@ -19,6 +19,6 @@ abstract class GearsWineBarrelMixin {
     private FluidStack tavernJuice$preserveMakers(ResourceLocation id, int amount, int quality,
                                                  Operation<FluidStack> original, @Local(ordinal = 0) ItemStack bottle) {
         FluidStack fluid = original.call(id, amount, quality);
-        return JuiceData.withMakers(fluid, JuiceData.itemMakers(bottle), JuiceData.servingMb(bottle));
+        return JuiceData.withMakers(fluid, JuiceData.itemMakers(bottle));
     }
 }

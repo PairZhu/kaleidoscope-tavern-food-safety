@@ -3,6 +3,7 @@ package dev.tavernjuice;
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import com.github.ysbbbbbb.kaleidoscopetavern.item.JuiceBucketItem;
+import net.minecraft.world.item.BucketItem;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.UUIDUtil;
@@ -15,7 +16,6 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
@@ -39,7 +39,7 @@ public final class JuiceData {
             try {
                 return DataResult.success(new Shares.Maker(uuid.orElse(null),
                         entityType.map(ResourceLocation::toString).orElse(null), name.orElse(null), parts));
-            } catch (IllegalArgumentException exception) {
+            } catch (IllegalArgumentException | ArithmeticException exception) {
                 return DataResult.error(exception::getMessage);
             }
         }
@@ -56,10 +56,9 @@ public final class JuiceData {
                 .sorted(Comparator.comparingInt(Shares.Maker::parts).reversed().thenComparing(Shares.Maker::key));
     }
 
-    public static MutableComponent makerLine(Shares.Maker maker, int referenceMb) {
+    public static MutableComponent makerLine(Shares.Maker maker) {
         return Component.translatable("tooltip.tavern_juice_provenance.share", makerName(maker),
-                BigDecimal.valueOf(maker.parts() * 100L).divide(BigDecimal.valueOf(referenceMb), 2,
-                        RoundingMode.HALF_UP).stripTrailingZeros().toPlainString());
+                BigDecimal.valueOf(maker.parts(), 4).stripTrailingZeros().toPlainString());
     }
 
     public static Component makerName(Shares.Maker maker) {
@@ -69,18 +68,20 @@ public final class JuiceData {
     }
 
     private static final Codec<List<Shares.Maker>> MAKERS = MAKER_CODEC.listOf(1, Shares.MAX_STORED_MAKERS);
+    private static final Codec<Shares> RATIO_CODEC = MAKERS.fieldOf("ratios").codec()
+            .comapFlatMap(makers -> decode(makers, Shares.SCALE), Shares::makers);
     private static final Codec<Shares> VOLUME_CODEC = RecordCodecBuilder.<StoredShares>create(instance -> instance.group(
             MAKERS.fieldOf("makers").forGetter(StoredShares::makers),
             Codec.intRange(1, Integer.MAX_VALUE).fieldOf("reference_mb").forGetter(StoredShares::referenceMb)
     ).apply(instance, StoredShares::new)).comapFlatMap(
             stored -> decode(stored.makers(), stored.referenceMb()),
-            shares -> new StoredShares(shares.makers(), shares.referenceMb()));
+            shares -> new StoredShares(shares.makers(), Shares.SCALE));
     private static final Codec<Shares> LEGACY_CODEC = MAKERS.comapFlatMap(
-            makers -> makers.stream().mapToLong(Shares.Maker::parts).sum() <= Shares.LEGACY_SCALE
-                    ? decode(makers, Shares.LEGACY_SCALE) : DataResult.error(() -> "Invalid legacy maker shares"),
+            makers -> makers.stream().mapToLong(Shares.Maker::parts).sum() <= Shares.SCALE
+                    ? decode(makers, Shares.SCALE) : DataResult.error(() -> "Invalid legacy maker shares"),
             Shares::makers);
-    public static final Codec<Shares> CODEC = Codec.either(VOLUME_CODEC, LEGACY_CODEC)
-            .xmap(value -> value.map(shares -> shares, shares -> shares), Either::left);
+    public static final Codec<Shares> CODEC = Codec.withAlternative(RATIO_CODEC,
+            Codec.withAlternative(VOLUME_CODEC, LEGACY_CODEC));
 
     private record StoredShares(List<Shares.Maker> makers, int referenceMb) {}
 
@@ -91,8 +92,9 @@ public final class JuiceData {
 
     private static DataResult<Shares> decode(List<Shares.Maker> makers, int referenceMb) {
         try {
-            return DataResult.success(new Shares(makers, referenceMb));
-        } catch (IllegalArgumentException exception) {
+            Shares shares = Shares.fromVolume(makers, referenceMb);
+            return shares == null ? DataResult.error(() -> "Maker shares below storage precision") : DataResult.success(shares);
+        } catch (IllegalArgumentException | ArithmeticException exception) {
             return DataResult.error(exception::getMessage);
         }
     }
@@ -134,34 +136,29 @@ public final class JuiceData {
 
     public static void copyMakers(FluidStack source, ItemStack result) {
         if (!result.isEmpty() && isGrapeJuice(source)) {
-            copyMakers(source, result, servingMb(result));
+            copyDrinkMakers(source, result);
         }
     }
 
-    public static void copyMakers(FluidStack source, ItemStack result, int amount) {
+    public static void copyDrinkMakers(FluidStack source, ItemStack result) {
         Shares shares = makers(source);
         if (shares != null && !result.isEmpty()) {
-            result.set(component(), shares.atVolume(amount));
+            result.set(component(), shares);
         }
     }
 
-    public static FluidStack withMakers(FluidStack fluid, Shares shares, int servingMb) {
+    public static FluidStack withMakers(FluidStack fluid, Shares shares) {
         if (fluid.isEmpty() || shares == null) return fluid;
-        Shares portion = shares.atVolume(servingMb);
-        if (portion == null) return fluid;
         FluidStack result = fluid.copy();
-        result.set(component(), portion.reduced());
+        result.set(component(), shares);
         return result;
     }
 
     public static int servingMb(ItemStack item) {
-        return item.getItem() instanceof JuiceBucketItem ? Shares.BUCKET_MB : Shares.BOTTLE_MB;
+        return (item.getItem() instanceof JuiceBucketItem || item.getItem() instanceof BucketItem) ? Shares.BUCKET_MB : Shares.BOTTLE_MB;
     }
 
     public static Shares itemMakers(ItemStack item) {
-        Shares shares = item.get(component());
-        return shares == null || shares.referenceMb() != Shares.LEGACY_SCALE
-                ? shares : shares.atVolume(servingMb(item));
+        return item.get(component());
     }
-
 }

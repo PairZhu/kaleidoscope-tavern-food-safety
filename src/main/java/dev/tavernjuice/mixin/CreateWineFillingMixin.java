@@ -39,7 +39,7 @@ abstract class CreateWineFillingMixin {
                                                        FluidStack fluid, Operation<ItemStack> original) {
         FluidStack portion = JuiceData.makers(fluid) == null ? FluidStack.EMPTY : fluid.copyWithAmount(amount);
         ItemStack result = original.call(level, amount, container, fluid);
-        if (result.getItem() instanceof DrinkBlockItem) JuiceData.copyMakers(portion, result, amount);
+        if (result.getItem() instanceof DrinkBlockItem) JuiceData.copyDrinkMakers(portion, result);
         return result;
     }
 }

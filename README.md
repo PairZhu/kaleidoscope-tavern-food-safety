@@ -37,7 +37,7 @@ The tooltip shows up to three makers. Craft a signed drink with a regular book o
 
 When Create is installed, machine taps use the active Create filling recipes that turn a Tavern empty bottle into one guaranteed placeable Tavern drink. The recipe determines the amount and the resulting bottle, including its quality. For example, Create: Gears and Tavern can fill a bottle of reserve wine from 250 mB.
 
-Tavern's brewing barrel needs **4,000 mB**. Fill it using batches that match in both fluid and components, then close the lid. The original Tavern grape-juice recipes pass makers to the finished drinks. Added or modified datapack recipes keep their own output behavior. The shaker adds the maker contributions from all three ingredients. Each part represents 1 mB of contribution. Two fully signed 250 mB bottles from the same maker contribute 500 mB to a 250 mB cocktail, shown as 200%. Older shares are converted when read for a serving.
+Tavern's brewing barrel needs **4,000 mB**. Fill it using batches that match in both fluid and components, then close the lid. The original Tavern grape-juice recipes pass makers to the finished drinks. Added or modified datapack recipes keep their own output behavior. The shaker adds the maker contributions from all three ingredients. Maker ratios are stored in millionths, with 1,000,000 representing 100%. Bottling and fluid transfer retain that ratio. Two fully signed 250 mB bottles from the same maker contribute 500 mB to a 250 mB cocktail, shown as 200%. Older saved shares are converted when loaded.
 
 ## Configuration and scripting
 
