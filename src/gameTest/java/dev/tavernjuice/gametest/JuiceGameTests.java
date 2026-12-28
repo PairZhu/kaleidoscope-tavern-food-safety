@@ -127,6 +127,15 @@ public final class JuiceGameTests {
         test.assertValueEqual(output.fill(juice(1000, FIRST), EXECUTE), 0, "front fill blocked");
         test.assertValueEqual(input.fill(juice(999, FIRST), SIMULATE), 999, "simulated fill");
         test.assertTrue(input.getFluidInTank(0).isEmpty(), "simulation filled an input");
+        test.assertValueEqual(input.fill(juice(1500, FIRST), SIMULATE), 1000, "one fluid uses only one tank");
+        test.assertValueEqual(input.fill(juice(1500, FIRST), EXECUTE), 1000, "oversized fill stops at first tank");
+        test.assertValueEqual(input.fill(juice(250, FIRST), SIMULATE), 0, "full matching tank rejects simulation");
+        test.assertValueEqual(input.fill(juice(250, FIRST), EXECUTE), 0, "full matching tank rejects duplicates");
+        test.assertTrue(input.getFluidInTank(1).isEmpty(), "second tank remains empty");
+        input.drain(100, EXECUTE);
+        test.assertValueEqual(input.fill(juice(250, FIRST), SIMULATE), 100, "simulation only tops up matching tank");
+        test.assertValueEqual(input.fill(juice(250, FIRST), EXECUTE), 100, "remainder cannot enter second tank");
+        input.drain(1000, EXECUTE);
         input.fill(juice(249, FIRST), EXECUTE);
         input.fill(juice(1000, SECOND), EXECUTE);
         machine.process();
@@ -546,7 +555,9 @@ public final class JuiceGameTests {
         FluidMachineBlockEntity filter = test.getBlockEntity(below);
         var input = mixer.handler(Direction.SOUTH);
         var output = mixer.handler(Direction.NORTH);
-        input.fill(new FluidStack(Fluids.WATER, 1000), EXECUTE);
+        var firstWater = new FluidStack(Fluids.WATER, 1000);
+        firstWater.set(JuiceData.component(), FIRST);
+        input.fill(firstWater, EXECUTE);
         input.fill(new FluidStack(Fluids.WATER, 1000), EXECUTE);
         mixer.process();
         test.assertValueEqual(output.getFluidInTank(0).getAmount(), 2000, "initial machine output");
@@ -638,7 +649,11 @@ public final class JuiceGameTests {
             FluidMachineBlockEntity machine = test.getBlockEntity(machinePos);
             var input = machine.handler(Direction.SOUTH);
             input.fill(wine.copy(), EXECUTE);
-            if (mixer) input.fill(wine.copy(), EXECUTE);
+            if (mixer) {
+                var otherWine = wine.copy();
+                otherWine.set(JuiceData.component(), SECOND.reduced());
+                test.assertValueEqual(input.fill(otherWine, EXECUTE), 1000, "wine with different makers uses second tank");
+            }
             machine.process();
             var output = machine.handler(Direction.NORTH);
             test.assertValueEqual(output.getFluidInTank(0).getAmount(), mixer ? 2000 : 1000, "initial wine output");
@@ -653,7 +668,7 @@ public final class JuiceGameTests {
                 test.assertValueEqual(drops.size(), 1, "one bottle of wine");
                 var bottled = drops.getFirst();
                 test.assertValueEqual(BottleBlockItem.getBrewLevel(bottled), 6, "reserve wine quality");
-                test.assertTrue(java.util.Objects.equals(bottled.get(JuiceData.component()), mixer ? FIRST.atVolume(250) : null),
+                test.assertTrue(java.util.Objects.equals(bottled.get(JuiceData.component()), mixer ? Shares.combine(FIRST, 1000, SECOND, 1000, 16).atVolume(250) : null),
                         "mixing preserves and filtering clears maker shares");
                 test.assertValueEqual(output.getFluidInTank(0).getAmount(), mixer ? 1750 : 750, "exact wine volume");
             });

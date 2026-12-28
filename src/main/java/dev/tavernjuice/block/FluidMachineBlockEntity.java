@@ -148,20 +148,15 @@ public final class FluidMachineBlockEntity extends BlockEntity {
         @Override
         public int fill(FluidStack resource, FluidAction action) {
             if (!canFill || resource.isEmpty()) return 0;
-            int filled = 0;
             for (FluidTank tank : tanks) {
                 if (!tank.isEmpty() && FluidStack.isSameFluidSameComponents(tank.getFluid(), resource)) {
-                    filled += tank.fill(resource.copyWithAmount(resource.getAmount() - filled), action);
-                    if (filled == resource.getAmount()) return filled;
+                    return tank.fill(resource, action);
                 }
             }
             for (FluidTank tank : tanks) {
-                if (tank.isEmpty()) {
-                    filled += tank.fill(resource.copyWithAmount(resource.getAmount() - filled), action);
-                    if (filled == resource.getAmount()) return filled;
-                }
+                if (tank.isEmpty()) return tank.fill(resource, action);
             }
-            return filled;
+            return 0;
         }
 
         @Override
