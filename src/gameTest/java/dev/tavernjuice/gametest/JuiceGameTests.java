@@ -306,6 +306,17 @@ public final class JuiceGameTests {
             test.assertValueEqual(signed.getOutput().getStackInSlot(0).get(JuiceData.component()), half.atVolume(250), "brewed provenance");
             test.assertTrue(!plain.getOutput().getStackInSlot(0).has(JuiceData.component()), "unsigned wine was signed");
 
+            if (ModList.get().isLoaded("creategearsandtavern")) {
+                var barrelPort = java.util.Arrays.stream(Direction.values())
+                        .map(side -> test.getLevel().getCapability(Capabilities.FluidHandler.BLOCK,
+                                signed.getBlockPos(), side))
+                        .filter(handler -> handler != null && !handler.drain(100, SIMULATE).isEmpty())
+                        .findFirst().orElseThrow();
+                var sample = barrelPort.drain(100, SIMULATE);
+                test.assertValueEqual(JuiceData.makers(sample).atVolume(100), half.atVolume(100),
+                        "barrel virtual wine preserves makers");
+            }
+
             signed.getOutput().getStackInSlot(0).setCount(2);
             int brewLevel = signed.getBrewLevel();
             BlockPos bottle = signedPos.below(2);
@@ -585,10 +596,40 @@ public final class JuiceGameTests {
         var variantId = fluidId.withPath("kaleidoscope_drink_variant");
         var wine = new FluidStack(BuiltInRegistries.FLUID.get(fluidId), 1000);
         setWineVariant(wine, BuiltInRegistries.DATA_COMPONENT_TYPE.get(variantId));
-        wine.set(JuiceData.component(), FIRST);
         var itemId = ResourceLocation.fromNamespaceAndPath("kaleidoscope_tavern", "wine");
-        var bottleBlock = Block.byItem(BuiltInRegistries.ITEM.get(itemId));
+        var bottleItem = BuiltInRegistries.ITEM.get(itemId);
+        var bottleBlock = Block.byItem(bottleItem);
         var level = test.getLevel();
+
+        var original = new ItemStack(bottleItem);
+        BottleBlockItem.setBrewLevel(original, 6);
+        original.set(JuiceData.component(), FIRST.atVolume(250));
+        FluidStack bottledFluid = FluidUtil.getFluidHandler(original).orElseThrow().drain(250, SIMULATE);
+        test.assertTrue(FluidStack.isSameFluidSameComponents(JuiceData.unsignedCopy(bottledFluid), wine),
+                "wine bottle conversion preserves fluid and quality");
+        test.assertValueEqual(JuiceData.makers(bottledFluid), FIRST.reduced(), "wine bottle capability preserves makers");
+        wine = bottledFluid.copyWithAmount(1000);
+        try {
+            var emptying = Class.forName("com.simibubi.create.content.fluids.transfer.GenericItemEmptying");
+            var emptied = emptying.getMethod("emptyItem", net.minecraft.world.level.Level.class, ItemStack.class,
+                    boolean.class).invoke(null, level, original.copy(), false);
+            var drained = (FluidStack) emptied.getClass().getMethod("getFirst").invoke(emptied);
+            var tank = new net.neoforged.neoforge.fluids.capability.templates.FluidTank(1000);
+            test.assertValueEqual(tank.fill(drained, EXECUTE), 250, "emptying recipe fills a tank");
+            test.assertValueEqual(JuiceData.makers(tank.getFluid()), FIRST.reduced(), "emptying recipe preserves makers");
+            var filling = Class.forName("com.simibubi.create.content.fluids.spout.FillingBySpout");
+            var carrier = new ItemStack(ModItems.EMPTY_BOTTLE.get());
+            var fluid = tank.drain(250, EXECUTE);
+            int amount = (int) filling.getMethod("getRequiredAmountForItem", net.minecraft.world.level.Level.class,
+                    ItemStack.class, FluidStack.class).invoke(null, level, carrier, fluid);
+            test.assertValueEqual(amount, 250, "spout accepts signed wine");
+            var refilled = (ItemStack) filling.getMethod("fillItem", net.minecraft.world.level.Level.class,
+                    int.class, ItemStack.class, FluidStack.class).invoke(null, level, amount, carrier, fluid);
+            test.assertValueEqual(refilled.get(JuiceData.component()), FIRST.atVolume(250), "spout preserves makers");
+            test.assertValueEqual(BottleBlockItem.getBrewLevel(refilled), 6, "spout preserves reserve quality");
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException("Could not exercise Create's optional filling and emptying APIs", exception);
+        }
         var checks = new java.util.ArrayList<Runnable>();
         for (boolean mixer : List.of(false, true)) {
             BlockPos machinePos = mixer ? MACHINE.east(3) : MACHINE;

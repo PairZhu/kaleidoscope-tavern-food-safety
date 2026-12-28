@@ -145,6 +145,15 @@ public final class JuiceData {
         }
     }
 
+    public static FluidStack withMakers(FluidStack fluid, Shares shares, int servingMb) {
+        if (fluid.isEmpty() || shares == null) return fluid;
+        Shares portion = shares.atVolume(servingMb);
+        if (portion == null) return fluid;
+        FluidStack result = fluid.copy();
+        result.set(component(), portion.reduced());
+        return result;
+    }
+
     public static int servingMb(ItemStack item) {
         return item.getItem() instanceof JuiceBucketItem ? Shares.BUCKET_MB : Shares.BOTTLE_MB;
     }

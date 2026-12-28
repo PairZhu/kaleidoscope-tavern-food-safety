@@ -2,6 +2,10 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.21
+
+- Preserve maker shares when wine leaves a barrel or bottle as fluid, passes through Create's Item Drain, and is bottled again at a Spout.
+
 ## 0.1.19
 
 - Track maker contributions in whole millibuckets. Shakers add contributions, so the displayed total can exceed 100%.

@@ -5,6 +5,10 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "BarrelMixin",
+    "CreateWineEmptyingMixin",
+    "CreateWineFillingMixin",
+    "GearsWineBottleMixin",
+    "GearsWineBarrelMixin",
     "CocktailBlockMixin",
     "FluidBucketWrapperMixin",
     "JuiceFluidTypeMixin",
