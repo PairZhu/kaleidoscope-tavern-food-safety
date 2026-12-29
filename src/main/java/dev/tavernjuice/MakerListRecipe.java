@@ -3,6 +3,7 @@ package dev.tavernjuice;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
+import dev.tavernjuice.compat.FoodSafetyScripts;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponentType;
@@ -10,8 +11,10 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.network.Filterable;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.WrittenBookContent;
@@ -22,6 +25,7 @@ import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -30,9 +34,9 @@ public final class MakerListRecipe extends CustomRecipe {
     private static final ResourceLocation CLIPBOARD_CONTENT =
             ResourceLocation.fromNamespaceAndPath("create", "clipboard_content");
     private static final String TITLE = "item.tavern_juice_provenance.maker_list";
-    // Match Create's Schematicannon material checklist page sizes.
-    private static final int BOOK_MAKERS_PER_PAGE = 5;
-    private static final int CLIPBOARD_MAKERS_PER_PAGE = 7;
+    // Reserve two rows per maker and keep each pair on the same page.
+    private static final int BOOK_MAKERS_PER_PAGE = 4;
+    private static final int CLIPBOARD_MAKERS_PER_PAGE = 3;
 
     public MakerListRecipe(CraftingBookCategory category) {
         super(category);
@@ -52,12 +56,12 @@ public final class MakerListRecipe extends CustomRecipe {
         ItemStack medium = input.getItem(ingredients.mediumSlot());
         Shares shares = JuiceData.itemMakers(drink);
         if (shares == null) return ItemStack.EMPTY;
-        List<Component> lines = JuiceData.sortedMakers(shares)
-                .<Component>map(JuiceData::makerLine).toList();
-        if (medium.is(Items.BOOK)) return writeBook(lines);
+        var effects = FoodSafetyScripts.applicableMakerEffects(drink, shares);
+        List<MakerEntry> entries = JuiceData.sortedMakers(shares).map(maker -> makerEntry(maker, effects)).toList();
+        if (medium.is(Items.BOOK)) return writeBook(entries);
 
         ItemStack result = medium.copyWithCount(1);
-        if (!writeClipboard(result, lines, registries, BuiltInRegistries.DATA_COMPONENT_TYPE.get(CLIPBOARD_CONTENT))) return ItemStack.EMPTY;
+        if (!writeClipboard(result, entries, registries, BuiltInRegistries.DATA_COMPONENT_TYPE.get(CLIPBOARD_CONTENT))) return ItemStack.EMPTY;
         result.set(DataComponents.ITEM_NAME, Component.translatable(TITLE));
         return result;
     }
@@ -120,13 +124,27 @@ public final class MakerListRecipe extends CustomRecipe {
                         && !value.getAsJsonObject().has("copied_values")).isPresent();
     }
 
-    private static ItemStack writeBook(List<Component> lines) {
+    private static MakerEntry makerEntry(Shares.Maker maker, List<FoodSafetyScripts.MakerEffect> effects) {
+        var names = effects.stream().filter(rule -> rule.matchesMaker(maker)).map(FoodSafetyScripts.MakerEffect::effectId)
+                .distinct().map(id -> BuiltInRegistries.MOB_EFFECT.getOptional(ResourceLocation.parse(id))
+                        .map(MobEffect::getDisplayName).orElseGet(() -> Component.literal(id))).toList();
+        var nameLine = Component.translatable(TITLE + ".maker", JuiceData.makerName(maker),
+                BigDecimal.valueOf(maker.parts(), 4).stripTrailingZeros().toPlainString());
+        var effectLine = names.isEmpty() ? Component.translatable(TITLE + ".no_effects")
+                : Component.translatable(TITLE + ".effects",
+                        ComponentUtils.formatList(names, Component.translatable(TITLE + ".effect_separator")));
+        return new MakerEntry(nameLine, effectLine);
+    }
+
+    private static ItemStack writeBook(List<MakerEntry> entries) {
         List<Filterable<Component>> pages = new ArrayList<>();
-        for (int start = 0; start < lines.size(); start += BOOK_MAKERS_PER_PAGE) {
-            int end = Math.min(start + BOOK_MAKERS_PER_PAGE, lines.size());
-            var page = lines.get(start).copy();
-            for (Component line : lines.subList(start + 1, end)) {
-                page.append("\n").append(line);
+        for (int start = 0; start < entries.size(); start += BOOK_MAKERS_PER_PAGE) {
+            int end = Math.min(start + BOOK_MAKERS_PER_PAGE, entries.size());
+            var page = Component.empty();
+            for (int index = start; index < end; index++) {
+                if (index > start) page.append("\n");
+                var entry = entries.get(index);
+                page.append(entry.maker()).append("\n").append(entry.effects());
             }
             pages.add(Filterable.passThrough(page));
         }
@@ -137,23 +155,25 @@ public final class MakerListRecipe extends CustomRecipe {
         return result;
     }
 
-    private static <T> boolean writeClipboard(ItemStack result, List<Component> lines, HolderLookup.Provider registries,
+    private static <T> boolean writeClipboard(ItemStack result, List<MakerEntry> entries, HolderLookup.Provider registries,
                                               DataComponentType<T> type) {
         if (type == null) return false;
         var ops = registries.createSerializationContext(JsonOps.INSTANCE);
         JsonArray pages = new JsonArray();
-        for (int start = 0; start < lines.size(); start += CLIPBOARD_MAKERS_PER_PAGE) {
-            int end = Math.min(start + CLIPBOARD_MAKERS_PER_PAGE, lines.size());
+        for (int start = 0; start < entries.size(); start += CLIPBOARD_MAKERS_PER_PAGE) {
+            int end = Math.min(start + CLIPBOARD_MAKERS_PER_PAGE, entries.size());
             JsonArray page = new JsonArray();
-            for (Component line : lines.subList(start, end)) {
-                var encoded = ComponentSerialization.CODEC.encodeStart(ops, line).result();
-                if (encoded.isEmpty()) return false;
-                JsonObject entry = new JsonObject();
-                entry.addProperty("checked", false);
-                entry.add("text", encoded.get());
-                entry.add("icon", new JsonObject());
-                entry.addProperty("item_amount", 0);
-                page.add(entry);
+            for (MakerEntry maker : entries.subList(start, end)) {
+                for (Component line : List.of(maker.maker(), maker.effects())) {
+                    var encoded = ComponentSerialization.CODEC.encodeStart(ops, line).result();
+                    if (encoded.isEmpty()) return false;
+                    JsonObject entry = new JsonObject();
+                    entry.addProperty("checked", false);
+                    entry.add("text", encoded.get());
+                    entry.add("icon", new JsonObject());
+                    entry.addProperty("item_amount", 0);
+                    page.add(entry);
+                }
             }
             pages.add(page);
         }
@@ -169,4 +189,6 @@ public final class MakerListRecipe extends CustomRecipe {
     }
 
     private record Inputs(int drinkSlot, int mediumSlot) {}
+
+    private record MakerEntry(Component maker, Component effects) {}
 }

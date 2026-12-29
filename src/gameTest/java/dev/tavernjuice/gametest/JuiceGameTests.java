@@ -25,6 +25,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
@@ -560,22 +561,45 @@ public final class JuiceGameTests {
     public static void makerListCrafting(GameTestHelper test) {
         var level = test.getLevel();
         var registries = level.registryAccess();
+        String title = "item.tavern_juice_provenance.maker_list";
+        String juiceId = "kaleidoscope_tavern:grape_bucket";
+        String wineId = "kaleidoscope_tavern:wine";
+        UUID alice = new UUID(0, 1);
+        FoodSafetyScripts.API.makerEffect(List.of(juiceId), alice.toString(), 0.10, "minecraft:speed", 100, 0);
+        FoodSafetyScripts.API.makerEffect(List.of(juiceId), alice.toString(), 0.05, "minecraft:speed", 100, 1);
+        FoodSafetyScripts.API.makerEffect(List.of(juiceId), alice.toString(), 0.10, "minecraft:night_vision", 100, 0);
+        FoodSafetyScripts.API.makerEffect(List.of(juiceId), alice.toString(), 0.11, "minecraft:haste", 100, 0);
+        FoodSafetyScripts.API.makerEffect(List.of(wineId), "minecraft:player", 0.125, "minecraft:regeneration", 100, 0);
         var shares = new Shares(List.of(
-                new Shares.Maker(new UUID(0, 1), "Alice", 100_000),
+                new Shares.Maker(alice, "minecraft:player", "Alice", 100_000),
                 new Shares.Maker(new UUID(0, 2), "Bob", 390_000),
                 new Shares.Maker(new UUID(0, 3), "Carol", 200_000),
                 new Shares.Maker(new UUID(0, 4), "Diana", 150_000),
                 new Shares.Maker(new UUID(0, 5), "Eve", 75_000),
                 new Shares.Maker(new UUID(0, 6), "Frank", 50_000),
-                new Shares.Maker(new UUID(0, 7), "Grace", 25_000),
+                new Shares.Maker(new UUID(0, 7), "minecraft:player", "Grace", 25_000),
                 new Shares.Maker(new UUID(0, 8), "Helen", 10_000)));
         var wine = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("kaleidoscope_tavern", "wine"));
         for (var item : List.of(ModItems.GRAPE_BUCKET.get(), wine)) {
             var drink = new ItemStack(item, 2);
-            var serving = shares;
-            var expectedLines = JuiceData.sortedMakers(serving)
-                    .map(maker -> JuiceData.makerLine(maker).getString()).toList();
-            drink.set(JuiceData.component(), serving);
+            var effectNames = item == wine
+                    ? Component.translatable("effect.minecraft.regeneration")
+                    : Component.translatable("effect.minecraft.speed")
+                            .append(Component.translatable(title + ".effect_separator"))
+                            .append(Component.translatable("effect.minecraft.night_vision"));
+            var withEffects = Component.translatable(title + ".effects", effectNames);
+            var noEffects = Component.translatable(title + ".no_effects");
+            var expectedRows = List.of(
+                    Component.translatable(title + ".maker", Component.literal("Bob"), "39"), noEffects,
+                    Component.translatable(title + ".maker", Component.literal("Carol"), "20"), noEffects,
+                    Component.translatable(title + ".maker", Component.literal("Diana"), "15"), noEffects,
+                    Component.translatable(title + ".maker", Component.literal("Alice"), "10"), withEffects,
+                    Component.translatable(title + ".maker", Component.literal("Eve"), "7.5"), noEffects,
+                    Component.translatable(title + ".maker", Component.literal("Frank"), "5"), noEffects,
+                    Component.translatable(title + ".maker", Component.literal("Grace"), "2.5"),
+                    item == wine ? withEffects : noEffects,
+                    Component.translatable(title + ".maker", Component.literal("Helen"), "1"), noEffects);
+            drink.set(JuiceData.component(), shares);
             drink.set(DataComponents.CUSTOM_NAME, Component.literal("Keep this name"));
             var input = CraftingInput.of(2, 1, List.of(drink, new ItemStack(Items.BOOK)));
             var recipe = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level)
@@ -585,10 +609,17 @@ public final class JuiceGameTests {
             test.assertTrue(result.is(Items.WRITTEN_BOOK), "crafting creates a readable book");
             var pages = result.get(DataComponents.WRITTEN_BOOK_CONTENT).getPages(false);
             test.assertValueEqual(pages.size(), 2, "book has two pages");
-            test.assertValueEqual(pages.getFirst().getString().lines().toList(), expectedLines.subList(0, 5),
-                    "first book page has five makers in share order");
-            test.assertValueEqual(pages.getLast().getString().lines().toList(), expectedLines.subList(5, 8),
-                    "last book page has the remaining makers");
+            for (int page = 0; page < pages.size(); page++) {
+                var rows = pages.get(page).getSiblings();
+                var expected = expectedRows.subList(page * 8, (page + 1) * 8);
+                test.assertValueEqual(rows.size(), 15, "book page has eight rows with line breaks");
+                for (int row = 0; row < expected.size(); row++) {
+                    test.assertValueEqual(rows.get(row * 2).getString(), expected.get(row).getString(),
+                            "book shows maker and effect rows in share order");
+                }
+                test.assertValueEqual(rows.get(7).getContents(), Component.literal("\n").getContents(),
+                        "maker and effect are on separate lines");
+            }
             test.assertTrue(ItemStack.matches(recipe.getRemainingItems(input).getFirst(), drink.copyWithCount(1)),
                     "returns full original container");
             var penInput = CraftingInput.of(2, 1, List.of(new ItemStack(Items.WRITABLE_BOOK), drink));
@@ -605,9 +636,18 @@ public final class JuiceGameTests {
                 var encoded = (net.minecraft.nbt.CompoundTag) written.save(registries);
                 var clipPages = encoded.getCompound("components")
                         .getCompound("create:clipboard_content").getList("pages", net.minecraft.nbt.Tag.TAG_LIST);
-                test.assertValueEqual(clipPages.size(), 2, "clipboard paginates after seven makers");
-                test.assertValueEqual(clipPages.getList(0).size(), 7, "clipboard has seven rows on the first page");
-                test.assertValueEqual(clipPages.getList(1).size(), 1, "clipboard has one row on the last page");
+                test.assertValueEqual(clipPages.size(), 3, "clipboard paginates after three makers");
+                var ops = registries.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+                for (int page = 0; page < clipPages.size(); page++) {
+                    var rows = clipPages.getList(page);
+                    var expected = expectedRows.subList(page * 6, Math.min(page * 6 + 6, expectedRows.size()));
+                    test.assertValueEqual(rows.size(), expected.size(), "clipboard keeps both rows for each maker together");
+                    for (int row = 0; row < rows.size(); row++) {
+                        var text = ComponentSerialization.CODEC.parse(ops, rows.getCompound(row).get("text")).getOrThrow();
+                        test.assertValueEqual(text.getString(), expected.get(row).getString(),
+                                "clipboard shows the same rows as the book");
+                    }
+                }
                 test.assertTrue(ItemStack.matches(recipe.getRemainingItems(clipInput).get(1), drink.copyWithCount(1)),
                         "clipboard returns full original container");
                 test.assertFalse(recipe.matches(CraftingInput.of(2, 1, List.of(written, drink)), level),

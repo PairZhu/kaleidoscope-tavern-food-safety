@@ -2,6 +2,10 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.42
+
+- Crafted maker lists show each maker's share and matching declarative drink effects on separate lines.
+
 ## 0.1.41
 
 - Declarative maker effects now apply at the exact share threshold. A zero threshold matches any positive contribution by the specified maker.

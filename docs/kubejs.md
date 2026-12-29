@@ -69,6 +69,8 @@ FoodSafety.makerEffect([], 'minecraft:warden', 0.10, 'minecraft:darkness', 200, 
 
 Entity type IDs match the recorded species or category. `minecraft:player` and `touhou_little_maid:maid` aggregate individual records by category when those records include an entity type, while UUIDs match one individual player or maid entry. Older UUID records without an entity type remain addressable by UUID. Concentrated cocktails can have a share greater than `1.0`.
 
+Crafted maker lists record the matching declarative effects at the time of crafting. When a category meets its threshold, each contributing maker in that category lists the effect. Callback effects are calculated when the drink is consumed.
+
 `FoodSafety.onDrink(callback)` runs after a living entity finishes a supported Tavern drink. Contribution queries return mB and can include fractions, such as 187.5 mB for a 75% share in a 250 mB bottle. A concentrated cocktail can have more maker parts than its own volume. An unsigned drink has zero share for every entity type. Older UUID-only entries are still included in the full maker list and have no entity type to query.
 
 | Drink member | Behavior |

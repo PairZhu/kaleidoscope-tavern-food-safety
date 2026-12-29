@@ -21,6 +21,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 public final class FoodSafetyScripts {
@@ -73,7 +74,7 @@ public final class FoodSafetyScripts {
         }
         String maker = makerId;
         try {
-            maker = java.util.UUID.fromString(makerId).toString();
+            maker = UUID.fromString(makerId).toString();
         } catch (IllegalArgumentException ignored) {
             ResourceLocation entityType = ResourceLocation.parse(makerId);
             if (BuiltInRegistries.ENTITY_TYPE.getOptional(entityType).isEmpty()) {
@@ -92,6 +93,12 @@ public final class FoodSafetyScripts {
     }
 
     public List<MakerEffect> makerEffects() { return List.copyOf(makerEffects); }
+
+    public static List<MakerEffect> applicableMakerEffects(ItemStack item, Shares shares) {
+        if (shares == null || !isSupportedDrink(item)) return List.of();
+        String drinkId = BuiltInRegistries.ITEM.getKey(item.getItem()).toString();
+        return API.makerEffects.stream().filter(rule -> rule.appliesTo(drinkId, shares)).toList();
+    }
 
     public List<MakerEffect> makerEffectsForJei() {
         List<MakerEffect> preview = makerEffectPreview;
@@ -136,16 +143,11 @@ public final class FoodSafetyScripts {
         LivingEntity consumer = event.getEntity();
         ItemStack item = event.getItem();
         if ((API.drinkCallbacks.isEmpty() && API.makerEffects.isEmpty()) || consumer.level().isClientSide
-                || !(item.getItem() instanceof JuiceBucketItem || item.getItem() instanceof DrinkBlockItem
-                || item.getItem() instanceof CocktailBlockItem)) return;
+                || !isSupportedDrink(item)) return;
 
         Drink drink = new Drink(consumer, item);
-        for (MakerEffect rule : API.makerEffects) {
-            if (!rule.drinkItemIds().isEmpty() && !rule.drinkItemIds().contains(drink.getItemId())) continue;
-            double share = drink.makerShare(rule.makerId());
-            if (share > 0 && share >= rule.minimumShare()) {
-                drink.effect(rule.effectId(), rule.ticks(), rule.amplifier());
-            }
+        for (MakerEffect rule : applicableMakerEffects(item, drink.shares)) {
+            drink.effect(rule.effectId(), rule.ticks(), rule.amplifier());
         }
         for (var callback : API.drinkCallbacks) {
             try {
@@ -156,10 +158,34 @@ public final class FoodSafetyScripts {
         }
     }
 
+    private static boolean isSupportedDrink(ItemStack item) {
+        return item.getItem() instanceof JuiceBucketItem || item.getItem() instanceof DrinkBlockItem
+                || item.getItem() instanceof CocktailBlockItem;
+    }
+
+    private static boolean matchesMaker(String makerId, Shares.Maker maker) {
+        return makerId.equals(maker.entityType()) || (maker.id() != null && makerId.equals(maker.id().toString()));
+    }
+
+    private static double makerShare(List<Shares.Maker> makers, String makerId) {
+        int parts = makers.stream().filter(maker -> matchesMaker(makerId, maker)).mapToInt(Shares.Maker::parts).sum();
+        return (double) parts / Shares.SCALE;
+    }
+
     public record MakerEffect(List<String> drinkItemIds, String makerId, double minimumShare,
                               String effectId, int ticks, int amplifier) {
         public MakerEffect {
             drinkItemIds = List.copyOf(drinkItemIds);
+        }
+
+        private boolean appliesTo(String drinkId, Shares shares) {
+            if (!drinkItemIds.isEmpty() && !drinkItemIds.contains(drinkId)) return false;
+            double share = makerShare(shares.makers(), makerId);
+            return share > 0 && share >= minimumShare;
+        }
+
+        public boolean matchesMaker(Shares.Maker maker) {
+            return FoodSafetyScripts.matchesMaker(makerId, maker);
         }
     }
 
@@ -243,16 +269,12 @@ public final class FoodSafetyScripts {
 
         public double makerShare(String makerId) {
             if (getTotalParts() == 0) return 0;
-            int ratio;
             try {
-                var uuid = java.util.UUID.fromString(makerId);
-                ratio = getMakers().stream().filter(maker -> uuid.equals(maker.id()))
-                        .mapToInt(Shares.Maker::parts).sum();
+                makerId = UUID.fromString(makerId).toString();
             } catch (IllegalArgumentException ignored) {
-                ratio = getMakers().stream().filter(maker -> makerId.equals(maker.entityType()))
-                        .mapToInt(Shares.Maker::parts).sum();
+                // Entity type IDs use their registry ID as stored.
             }
-            return (double) ratio / Shares.SCALE;
+            return FoodSafetyScripts.makerShare(getMakers(), makerId);
         }
 
         private double contributionMb(int ratio) {
