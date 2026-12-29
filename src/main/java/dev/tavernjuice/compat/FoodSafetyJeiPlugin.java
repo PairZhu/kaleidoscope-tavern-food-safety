@@ -120,8 +120,8 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
     private static void drawMaker(GuiGraphics graphics, EntityType<?> type) {
         LivingEntity entity = makerEntity(type);
         if (entity != null) {
-            InventoryScreen.renderEntityInInventoryFollowsAngle(graphics, 48, 3, 104, 43,
-                    20, 0.0F, 0.0F, 0.0F, entity);
+            InventoryScreen.renderEntityInInventoryFollowsMouse(graphics, 48, 3, 104, 43,
+                    20, 76.0F, 23.0F, 0.0F, entity);
         }
     }
 

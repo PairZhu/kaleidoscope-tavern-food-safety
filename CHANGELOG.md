@@ -2,6 +2,10 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.38
+
+- Adjusted Barefoot Treading entity rendering to follow the same cached inventory renderer pattern used by Create Trading Floor.
+
 ## 0.1.37
 
 - Fixed Barefoot Treading recipes not rendering the maker entity when JEI initialized before the client world was available.
