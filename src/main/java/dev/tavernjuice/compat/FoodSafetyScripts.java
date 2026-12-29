@@ -30,6 +30,9 @@ public final class FoodSafetyScripts {
     private final List<Consumer<Batch>> mixerCallbacks = new CopyOnWriteArrayList<>();
     private final List<Consumer<Batch>> filterCallbacks = new CopyOnWriteArrayList<>();
     private final List<Consumer<Drink>> drinkCallbacks = new CopyOnWriteArrayList<>();
+    private final List<MakerEffect> makerEffects = new CopyOnWriteArrayList<>();
+    private volatile Runnable makerEffectListener = () -> {};
+    private volatile List<MakerEffect> makerEffectPreview;
 
     private FoodSafetyScripts() {}
 
@@ -38,6 +41,7 @@ public final class FoodSafetyScripts {
         mixerCallbacks.clear();
         filterCallbacks.clear();
         drinkCallbacks.clear();
+        makerEffects.clear();
     }
 
     public void mixer(String left, int leftMb, String right, int rightMb, String output, int outputMb) {
@@ -54,6 +58,46 @@ public final class FoodSafetyScripts {
     public void onFilter(Consumer<Batch> callback) { filterCallbacks.add(callback); }
 
     public void onDrink(Consumer<Drink> callback) { drinkCallbacks.add(callback); }
+
+    public void makerEffect(String itemId, String makerId, double minimumShare,
+                            String effectId, int ticks, int amplifier) {
+        ResourceLocation item = ResourceLocation.parse(itemId);
+        if (BuiltInRegistries.ITEM.getOptional(item).isEmpty()) {
+            throw new IllegalArgumentException("Unknown drink item " + itemId);
+        }
+        String maker = makerId;
+        try {
+            maker = java.util.UUID.fromString(makerId).toString();
+        } catch (IllegalArgumentException ignored) {
+            ResourceLocation entityType = ResourceLocation.parse(makerId);
+            if (BuiltInRegistries.ENTITY_TYPE.getOptional(entityType).isEmpty()) {
+                throw new IllegalArgumentException("Maker must be an entity type ID or UUID: " + makerId);
+            }
+            maker = entityType.toString();
+        }
+        ResourceLocation effect = ResourceLocation.parse(effectId);
+        if (BuiltInRegistries.MOB_EFFECT.getHolder(effect).isEmpty()) {
+            throw new IllegalArgumentException("Unknown effect " + effectId);
+        }
+        if (!Double.isFinite(minimumShare) || minimumShare < 0 || ticks < 1 || amplifier < 0 || amplifier > 255) {
+            throw new IllegalArgumentException("Invalid maker effect threshold or effect parameters");
+        }
+        makerEffects.add(new MakerEffect(item.toString(), maker, minimumShare, effect.toString(), ticks, amplifier));
+    }
+
+    public List<MakerEffect> makerEffects() { return List.copyOf(makerEffects); }
+
+    public List<MakerEffect> makerEffectsForJei() {
+        List<MakerEffect> preview = makerEffectPreview;
+        return preview == null ? makerEffects() : preview;
+    }
+
+    public void setMakerEffectListener(Runnable listener) { makerEffectListener = listener; }
+
+    public void setMakerEffectPreview(List<MakerEffect> effects) {
+        makerEffectPreview = List.copyOf(effects);
+        makerEffectListener.run();
+    }
 
     public static Recipe findRecipe(boolean mixer, FluidStack first, FluidStack second) {
         for (Recipe recipe : API.recipes) {
@@ -85,11 +129,17 @@ public final class FoodSafetyScripts {
     public static void finishDrink(LivingEntityUseItemEvent.Finish event) {
         LivingEntity consumer = event.getEntity();
         ItemStack item = event.getItem();
-        if (API.drinkCallbacks.isEmpty() || consumer.level().isClientSide
+        if ((API.drinkCallbacks.isEmpty() && API.makerEffects.isEmpty()) || consumer.level().isClientSide
                 || !(item.getItem() instanceof JuiceBucketItem || item.getItem() instanceof DrinkBlockItem
                 || item.getItem() instanceof CocktailBlockItem)) return;
 
         Drink drink = new Drink(consumer, item);
+        for (MakerEffect rule : API.makerEffects) {
+            if (rule.drinkItemId().equals(drink.getItemId())
+                    && drink.makerShare(rule.makerId()) > rule.minimumShare()) {
+                drink.effect(rule.effectId(), rule.ticks(), rule.amplifier());
+            }
+        }
         for (var callback : API.drinkCallbacks) {
             try {
                 callback.accept(drink);
@@ -97,6 +147,10 @@ public final class FoodSafetyScripts {
                 LogUtils.getLogger().error("FoodSafety drink callback failed", exception);
             }
         }
+    }
+
+    public record MakerEffect(String drinkItemId, String makerId, double minimumShare,
+                              String effectId, int ticks, int amplifier) {
     }
 
     public record Recipe(Fluid first, int firstMb, Fluid second, int secondMb, Fluid output, int outputMb) {
@@ -176,6 +230,20 @@ public final class FoodSafetyScripts {
         }
 
         public double parts(String entityType) { return getEntityParts().getOrDefault(entityType, 0.0); }
+
+        public double makerShare(String makerId) {
+            if (getTotalParts() == 0) return 0;
+            int ratio;
+            try {
+                var uuid = java.util.UUID.fromString(makerId);
+                ratio = getMakers().stream().filter(maker -> uuid.equals(maker.id()))
+                        .mapToInt(Shares.Maker::parts).sum();
+            } catch (IllegalArgumentException ignored) {
+                ratio = getMakers().stream().filter(maker -> makerId.equals(maker.entityType()))
+                        .mapToInt(Shares.Maker::parts).sum();
+            }
+            return (double) ratio / Shares.SCALE;
+        }
 
         private double contributionMb(int ratio) {
             return (long) ratio * getTotalParts() / (double) Shares.SCALE;

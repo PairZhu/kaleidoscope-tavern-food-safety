@@ -2,6 +2,10 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.30
+
+- Added declarative KubeJS drink effect rules that target a drink item and maker entity type or UUID above a strict share threshold. Server script reloads sync the rules to clients and refresh JEI examples.
+
 ## 0.1.29
 
 - Brewing barrels combine compatible grape juice batches and weight maker shares by the amount accepted.

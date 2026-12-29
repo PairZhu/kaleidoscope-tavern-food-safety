@@ -14,6 +14,7 @@ import dev.tavernjuice.JuiceData;
 import dev.tavernjuice.MakerListRecipe;
 import dev.tavernjuice.Shares;
 import dev.tavernjuice.TavernJuice;
+import dev.tavernjuice.compat.FoodSafetyScripts;
 import dev.tavernjuice.block.FluidMachineBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -52,6 +53,7 @@ import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.common.NeoForge;
 
 import java.util.List;
 import java.util.UUID;
@@ -808,6 +810,45 @@ public final class JuiceGameTests {
         bus.post(new net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Finish(
                 player, wine, 0, ItemStack.EMPTY));
         test.assertTrue(player.hasEffect(net.minecraft.world.effect.MobEffects.REGENERATION), "wine applies regeneration");
+        test.assertTrue(player.hasEffect(net.minecraft.world.effect.MobEffects.JUMP),
+                "declarative maker effect applies above its threshold");
+
+        var exactThreshold = new ItemStack(ModItems.GRAPE_BUCKET.get());
+        exactThreshold.set(JuiceData.component(), new Shares(List.of(
+                new Shares.Maker(null, "minecraft:villager", null, 250_000),
+                new Shares.Maker(null, "minecraft:rabbit", null, 750_000))));
+        player.removeEffect(net.minecraft.world.effect.MobEffects.JUMP);
+        bus.post(new net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Finish(
+                player, exactThreshold, 0, new ItemStack(Items.BUCKET)));
+        test.assertFalse(player.hasEffect(net.minecraft.world.effect.MobEffects.JUMP),
+                "declarative maker effect uses a strict greater-than threshold");
+        test.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void declarativeMakerEffect(GameTestHelper test) {
+        var player = test.makeMockPlayer(GameType.SURVIVAL);
+        var itemId = ResourceLocation.fromNamespaceAndPath("kaleidoscope_tavern", "grape_bucket");
+        FoodSafetyScripts.API.makerEffect(itemId.toString(), "minecraft:villager", 0.25,
+                "minecraft:jump_boost", 600, 1);
+
+        var exactThreshold = new ItemStack(BuiltInRegistries.ITEM.get(itemId));
+        exactThreshold.set(JuiceData.component(), new Shares(List.of(
+                new Shares.Maker(null, "minecraft:villager", null, 250_000),
+                new Shares.Maker(null, "minecraft:rabbit", null, 750_000))));
+        NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Finish(
+                player, exactThreshold, 0, new ItemStack(Items.BUCKET)));
+        test.assertFalse(player.hasEffect(net.minecraft.world.effect.MobEffects.JUMP),
+                "declarative maker effect does not apply at its exact threshold");
+
+        var aboveThreshold = new ItemStack(BuiltInRegistries.ITEM.get(itemId));
+        aboveThreshold.set(JuiceData.component(), new Shares(List.of(
+                new Shares.Maker(null, "minecraft:villager", null, 260_000),
+                new Shares.Maker(null, "minecraft:rabbit", null, 740_000))));
+        NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Finish(
+                player, aboveThreshold, 0, new ItemStack(Items.BUCKET)));
+        test.assertTrue(player.hasEffect(net.minecraft.world.effect.MobEffects.JUMP),
+                "declarative maker effect applies above its threshold");
         test.succeed();
     }
 

@@ -14,4 +14,9 @@ public final class FoodSafetyKubeJSPlugin implements KubeJSPlugin {
     public void beforeScriptsLoaded(ScriptManager manager) {
         if (manager.scriptType.isServer()) FoodSafetyScripts.API.clear();
     }
+
+    @Override
+    public void afterScriptsLoaded(ScriptManager manager) {
+        if (manager.scriptType.isServer()) FoodSafetyNetwork.syncAll();
+    }
 }

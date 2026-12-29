@@ -50,6 +50,20 @@ FoodSafety.onMix(batch => {
 
 ## Effects after drinking
 
+Use `FoodSafety.makerEffect(drinkItemId, makerId, minimumShare, effectId, ticks, amplifier)` to define a drink, maker, threshold, and effect. `makerId` accepts an entity type ID such as `minecraft:rabbit`, or a UUID for one specific player or maid. `minimumShare` is a ratio, so `0.25` means 25%. The effect applies only when that maker's share is strictly greater than the threshold. Rules are registered from `server_scripts`. Reloading those scripts replaces the previous rules and syncs the current list to connected clients, where JEI refreshes its examples.
+
+```js
+// More than 25% rabbit contribution in grape juice grants Jump Boost II for 30 seconds.
+FoodSafety.makerEffect('kaleidoscope_tavern:grape_bucket', 'minecraft:rabbit',
+  0.25, 'minecraft:jump_boost', 600, 1)
+
+// Use a UUID to target one specific player or maid.
+FoodSafety.makerEffect('kaleidoscope_tavern:wine', '00000000-0000-0000-0000-000000000001',
+  0.10, 'minecraft:regeneration', 200, 0)
+```
+
+Entity type IDs match the recorded species entries. UUIDs match one individual player or maid entry. Concentrated cocktails can have a share greater than `1.0`.
+
 `FoodSafety.onDrink(callback)` runs after a living entity finishes a supported Tavern drink. Contribution queries return mB and can include fractions, such as 187.5 mB for a 75% share in a 250 mB bottle. A concentrated cocktail can have more maker parts than its own volume. An unsigned drink has zero share for every entity type. Older UUID-only entries are still included in the full maker list and have no entity type to query.
 
 | Drink member | Behavior |

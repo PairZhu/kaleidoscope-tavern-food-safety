@@ -5,6 +5,7 @@ import dev.tavernjuice.FoodSafetyConfig;
 import dev.tavernjuice.TavernJuice;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
+import mezz.jei.api.runtime.IJeiRuntime;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
@@ -29,7 +30,11 @@ import java.util.List;
 public final class FoodSafetyJeiPlugin implements IModPlugin {
     private static final RecipeType<Example> MIXER = RecipeType.create(TavernJuice.ID, "juice_mixer", Example.class);
     private static final RecipeType<Example> FILTER = RecipeType.create(TavernJuice.ID, "juice_filter", Example.class);
+    private static final RecipeType<MakerEffectExample> MAKER_EFFECT =
+            RecipeType.create(TavernJuice.ID, "maker_effect", MakerEffectExample.class);
     private static final String TEXT = "jei." + TavernJuice.ID + ".";
+    private static IJeiRuntime runtime;
+    private static List<MakerEffectExample> shownMakerEffects = List.of();
 
     @Override
     public ResourceLocation getPluginUid() {
@@ -40,7 +45,7 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
     public void registerCategories(IRecipeCategoryRegistration registration) {
         IGuiHelper gui = registration.getJeiHelpers().getGuiHelper();
         registration.addRecipeCategories(new MachineCategory(gui, MIXER, TavernJuice.MIXER.get()),
-                new MachineCategory(gui, FILTER, TavernJuice.FILTER.get()));
+                new MachineCategory(gui, FILTER, TavernJuice.FILTER.get()), new MakerEffectCategory(gui));
     }
 
     @Override
@@ -50,7 +55,35 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
         List<Example> examples = juices.stream().map(Example::new).toList();
         registration.addRecipes(MIXER, examples);
         registration.addRecipes(FILTER, examples);
+        shownMakerEffects = makerEffectExamples();
+        registration.addRecipes(MAKER_EFFECT, shownMakerEffects);
         if (ModList.get().isLoaded("create")) CreateMakerMixingJei.register(registration);
+    }
+
+    @Override
+    public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
+        runtime = jeiRuntime;
+        FoodSafetyScripts.API.setMakerEffectListener(FoodSafetyJeiPlugin::refreshMakerEffects);
+        refreshMakerEffects();
+    }
+
+    private static List<MakerEffectExample> makerEffectExamples() {
+        return FoodSafetyScripts.API.makerEffectsForJei().stream().map(rule ->
+                new MakerEffectExample(new net.minecraft.world.item.ItemStack(
+                        net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+                                ResourceLocation.parse(rule.drinkItemId()))), rule)).toList();
+    }
+
+    private static void refreshMakerEffects() {
+        if (runtime == null) return;
+        Minecraft.getInstance().execute(FoodSafetyJeiPlugin::applyMakerEffectRefresh);
+    }
+
+    private static void applyMakerEffectRefresh() {
+        if (runtime == null) return;
+        runtime.getRecipeManager().hideRecipes(MAKER_EFFECT, shownMakerEffects);
+        shownMakerEffects = makerEffectExamples();
+        runtime.getRecipeManager().addRecipes(MAKER_EFFECT, shownMakerEffects);
     }
 
     @Override
@@ -60,6 +93,46 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
     }
 
     private record Example(Fluid fluid) {}
+
+    private record MakerEffectExample(net.minecraft.world.item.ItemStack drink, FoodSafetyScripts.MakerEffect rule) {}
+
+    private static final class MakerEffectCategory implements IRecipeCategory<MakerEffectExample> {
+        private final Component title = Component.translatable(TEXT + "maker_effect_title");
+        private final IDrawable icon;
+
+        private MakerEffectCategory(IGuiHelper gui) {
+            icon = gui.createDrawableItemLike(TavernJuice.MIXER.get());
+        }
+
+        @Override public RecipeType<MakerEffectExample> getRecipeType() { return MAKER_EFFECT; }
+        @Override public Component getTitle() { return title; }
+        @Override public IDrawable getIcon() { return icon; }
+        @Override public int getWidth() { return 190; }
+        @Override public int getHeight() { return 52; }
+
+        @Override
+        public void setRecipe(IRecipeLayoutBuilder builder, MakerEffectExample recipe, IFocusGroup focuses) {
+            builder.addInputSlot(5, 5).setStandardSlotBackground().addItemStack(recipe.drink());
+        }
+
+        @Override
+        public void draw(MakerEffectExample recipe, IRecipeSlotsView slots, GuiGraphics graphics,
+                         double mouseX, double mouseY) {
+            var rule = recipe.rule();
+            drawWrapped(graphics, Component.translatable(TEXT + "maker_effect_rule", rule.makerId(),
+                    rule.minimumShare() * 100), 42, 5);
+            drawWrapped(graphics, Component.translatable(TEXT + "maker_effect_result", rule.effectId(),
+                    rule.ticks(), rule.amplifier() + 1), 42, 23);
+        }
+
+        private static void drawWrapped(GuiGraphics graphics, Component text, int x, int y) {
+            var font = Minecraft.getInstance().font;
+            var lines = font.split(text, 142);
+            for (int index = 0; index < lines.size() && index < 2; index++) {
+                graphics.drawString(font, lines.get(index), x, y + index * 9, 0x333333, false);
+            }
+        }
+    }
 
     private static final class MachineCategory implements IRecipeCategory<Example> {
         private final RecipeType<Example> type;

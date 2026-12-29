@@ -16,3 +16,6 @@ FoodSafety.onDrink(drink => {
   if (drink.getItemId() == 'kaleidoscope_tavern:grape_bucket') drink.effect('minecraft:speed', 200, 0)
   if (drink.getItemId() == 'kaleidoscope_tavern:wine') drink.effect('minecraft:regeneration', 100, 0)
 })
+
+FoodSafety.makerEffect('kaleidoscope_tavern:grape_bucket', 'minecraft:villager',
+  0.25, 'minecraft:jump_boost', 600, 1)

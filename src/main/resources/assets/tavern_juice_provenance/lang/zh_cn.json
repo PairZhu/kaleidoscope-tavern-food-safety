@@ -12,5 +12,8 @@
   "jei.tavern_juice_provenance.create_mix_output": "产物示例。实际占比由两份输入决定。",
   "jei.tavern_juice_provenance.filter_output": "清除制作者份额",
   "jei.tavern_juice_provenance.default_batch": "默认混合单位",
-  "jei.tavern_juice_provenance.filter_example": "过滤量示例"
+  "jei.tavern_juice_provenance.filter_example": "过滤量示例",
+  "jei.tavern_juice_provenance.maker_effect_title": "制作者效果",
+  "jei.tavern_juice_provenance.maker_effect_rule": "%s 贡献占比 > %s%%",
+  "jei.tavern_juice_provenance.maker_effect_result": "%s · %s 刻 · 等级 %s"
 }
