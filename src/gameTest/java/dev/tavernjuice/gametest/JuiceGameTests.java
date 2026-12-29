@@ -852,6 +852,24 @@ public final class JuiceGameTests {
         test.succeed();
     }
 
+    @GameTest(template = "test_empty")
+    public static void declarativePlayerCategoryEffect(GameTestHelper test) {
+        var player = test.makeMockPlayer(GameType.SURVIVAL);
+        var itemId = ResourceLocation.fromNamespaceAndPath("kaleidoscope_tavern", "grape_bucket");
+        FoodSafetyScripts.API.makerEffect(List.of(itemId.toString()), "minecraft:player", 0.25,
+                "minecraft:water_breathing", 600, 0);
+
+        var drink = new ItemStack(BuiltInRegistries.ITEM.get(itemId));
+        drink.set(JuiceData.component(), new Shares(List.of(
+                new Shares.Maker(player.getUUID(), "minecraft:player", "Test Player", 300_000),
+                new Shares.Maker(null, "minecraft:rabbit", null, 700_000))));
+        NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Finish(
+                player, drink, 0, new ItemStack(Items.BUCKET)));
+        test.assertTrue(player.hasEffect(net.minecraft.world.effect.MobEffects.WATER_BREATHING),
+                "player category includes individual UUID maker records");
+        test.succeed();
+    }
+
     private static void assertParts(GameTestHelper test, FluidStack fluid, List<Integer> expected) {
         var shares = JuiceData.makers(fluid);
         test.assertTrue(shares != null, "pressed juice has no makers");

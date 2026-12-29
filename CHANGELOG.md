@@ -2,6 +2,14 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.33
+
+- Documented player and maid maker categories alongside UUID targeting. Category rules aggregate individual records and generate JEI examples, while callbacks remain available for custom logic.
+
+## 0.1.32
+
+- Added `minecraft:player` and `touhou_little_maid:maid` maker categories for declarative effects, aggregating individual maker records by category.
+
 ## 0.1.31
 
 - The declarative maker effect API now takes a list of drink item IDs. An empty list applies the rule to every supported Tavern drink.
