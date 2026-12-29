@@ -5,6 +5,8 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "BarrelMixin",
+    "CreateBasinRecipeMixin",
+    "CreateMechanicalMixerMixin",
     "CreateWineEmptyingMixin",
     "CreateWineFillingMixin",
     "GearsWineBottleMixin",
@@ -17,5 +19,6 @@
     "ShakerItemMixin",
     "SignatureCocktailBlockMixin"
   ],
+  "client": ["CreateBasinJeiMixin"],
   "injectors": { "defaultRequire": 1 }
 }

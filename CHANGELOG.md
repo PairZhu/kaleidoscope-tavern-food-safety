@@ -2,6 +2,10 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.27
+
+- Create's Mechanical Mixer can blend fluids that differ only in their maker records. JEI shows four grape juice examples with maker shares in the slot tooltips.
+
 ## 0.1.26
 
 - Removed the machine maker summary from Jade.

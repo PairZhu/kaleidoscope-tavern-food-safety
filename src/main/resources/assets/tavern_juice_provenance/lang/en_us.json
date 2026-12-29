@@ -7,6 +7,8 @@
   "item.tavern_juice_provenance.maker_list": "Full Maker List",
   "jei.tavern_juice_provenance.mix_input": "Same fluid and other components",
   "jei.tavern_juice_provenance.mix_output": "Combines maker shares",
+  "jei.tavern_juice_provenance.create_mix_input": "Example input. The two batches must differ only in makers.",
+  "jei.tavern_juice_provenance.create_mix_output": "Example result. Shares depend on the two inputs.",
   "jei.tavern_juice_provenance.filter_output": "Removes maker shares",
   "jei.tavern_juice_provenance.default_batch": "Default mixing unit",
   "jei.tavern_juice_provenance.filter_example": "Example transfer"

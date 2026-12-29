@@ -7,6 +7,8 @@
   "item.tavern_juice_provenance.maker_list": "完整制作者名单",
   "jei.tavern_juice_provenance.mix_input": "流体和其它组件须一致",
   "jei.tavern_juice_provenance.mix_output": "合并制作者份额",
+  "jei.tavern_juice_provenance.create_mix_input": "输入示例。两份流体只能在制作者数据上有差异。",
+  "jei.tavern_juice_provenance.create_mix_output": "产物示例。实际占比由两份输入决定。",
   "jei.tavern_juice_provenance.filter_output": "清除制作者份额",
   "jei.tavern_juice_provenance.default_batch": "默认混合单位",
   "jei.tavern_juice_provenance.filter_example": "过滤量示例"

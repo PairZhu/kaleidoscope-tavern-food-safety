@@ -21,6 +21,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.Fluid;
+import net.neoforged.fml.ModList;
 
 import java.util.List;
 
@@ -49,6 +50,7 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
         List<Example> examples = juices.stream().map(Example::new).toList();
         registration.addRecipes(MIXER, examples);
         registration.addRecipes(FILTER, examples);
+        if (ModList.get().isLoaded("create")) CreateMakerMixingJei.register(registration);
     }
 
     @Override

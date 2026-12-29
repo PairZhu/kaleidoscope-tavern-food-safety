@@ -424,6 +424,58 @@ public final class JuiceGameTests {
                 .thenSucceed();
     }
 
+    @GameTest(template = "test_empty", timeoutTicks = 300)
+    public static void createMakerMixing(GameTestHelper test) {
+        if (!ModList.get().isLoaded("create")) {
+            test.succeed();
+            return;
+        }
+        testCreateMakerMixing(test);
+    }
+
+    private static void testCreateMakerMixing(GameTestHelper test) {
+        var mixerPos = MACHINE.above(2);
+        test.setBlock(MACHINE, createBlock("basin"));
+        test.setBlock(mixerPos, createBlock("mechanical_mixer"));
+        var tank = test.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, test.absolutePos(MACHINE), null);
+        var name = Component.literal("Test batch");
+        var first = juice(500, Shares.combine(FIRST, 250, null, 250, 16));
+        first.set(DataComponents.CUSTOM_NAME, name);
+        var second = juice(750, FIRST);
+        test.assertValueEqual(tank.fill(first.copy(), EXECUTE), 500, "first basin batch");
+        test.assertValueEqual(tank.fill(second.copy(), EXECUTE), 750, "second basin batch");
+        test.setBlock(mixerPos.east(), createBlock("cogwheel").defaultBlockState()
+                .setValue(BlockStateProperties.AXIS, Direction.Axis.Y));
+        var motorPos = mixerPos.east().above();
+        test.setBlock(motorPos, createBlock("creative_motor").defaultBlockState()
+                .setValue(BlockStateProperties.FACING, Direction.DOWN));
+        var motor = test.getBlockEntity(motorPos);
+        var registries = test.getLevel().registryAccess();
+        var settings = motor.saveWithoutMetadata(registries);
+        settings.putInt("ScrollValue", 64);
+        motor.loadWithComponents(settings, registries);
+
+        var expected = new Shares(List.of(new Shares.Maker(new UUID(0, 1), "Player", 750_000)));
+        test.startSequence()
+                .thenExecuteAfter(40, () -> {
+                    test.assertTrue(tank.getFluidInTank(0).isEmpty(), "different non-maker components must not match");
+                    test.assertValueEqual(tank.getFluidInTank(3).getAmount(), 750, "incompatible input preserved");
+                    test.assertValueEqual(tank.drain(second, EXECUTE).getAmount(), 750, "withdraw incompatible input");
+                    second.set(DataComponents.CUSTOM_NAME, name);
+                    test.assertValueEqual(tank.fill(second.copy(), EXECUTE), 750, "matching component batch");
+                })
+                .thenWaitUntil(() -> {
+                    var product = tank.getFluidInTank(0);
+                    float speed = test.getBlockEntity(mixerPos).saveWithoutMetadata(registries).getFloat("Speed");
+                    test.assertValueEqual(product.getAmount(), 1000, "two powered batches at " + speed + " RPM");
+                    test.assertValueEqual(JuiceData.makers(product), expected, "75% share");
+                    test.assertValueEqual(product.getComponents().get(DataComponents.CUSTOM_NAME), name,
+                            "other components preserved");
+                    test.assertValueEqual(tank.getFluidInTank(3).getAmount(), 250, "unmatched remainder kept");
+                })
+                .thenSucceed();
+    }
+
     private static void installBranch(GameTestHelper test, BlockPos pump, Direction flow) {
         Block pipe = createBlock("fluid_pipe");
         var straight = pipe.defaultBlockState();

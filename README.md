@@ -37,6 +37,8 @@ The tooltip shows up to three makers. Craft a signed drink with a regular book o
 
 When Create is installed, machine taps use the active Create filling recipes that turn a Tavern empty bottle into one guaranteed placeable Tavern drink. The recipe determines the amount and the resulting bottle, including its quality. For example, Create: Gears and Tavern can fill a bottle of reserve wine from 250 mB.
 
+With Create installed, a Mechanical Mixer can also blend two batches already in its Basin. Each cycle takes 250 mB from each input tank and produces 500 mB. The fluid and all other components must match, and the maker records must differ. One batch can be unsigned. The output keeps the other components and combines maker shares by volume. Existing Create recipes take priority. In JEI, look in **Mixing** for examples using the four Tavern grape juices. Hover over each slot to see its example shares.
+
 ## Brewing and cocktails
 
 Tavern's brewing barrel needs **4,000 mB**. Fill it using batches that match in both fluid and components, then close the lid. Tavern's built-in grape juice recipes carry makers into the finished wine, including wine bottled at a tap.
