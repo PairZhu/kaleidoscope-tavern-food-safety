@@ -139,8 +139,7 @@ public final class MakerListRecipe extends CustomRecipe {
         var effectLine = byEffect.isEmpty() ? Component.translatable(TITLE + ".no_effects")
                 : Component.translatable(TITLE + ".effects",
                         ComponentUtils.formatList(byEffect.values(), Component.translatable(TITLE + ".effect_separator"),
-                                rule -> Component.translatable("potion.withDuration", rule.displayName(),
-                                        rule.displayDuration())));
+                                rule -> rule.displayName().copy().append(" " + rule.displayDuration())));
         return new MakerEntry(nameLine, effectLine);
     }
 

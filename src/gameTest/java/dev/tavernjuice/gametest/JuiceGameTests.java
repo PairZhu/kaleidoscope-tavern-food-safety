@@ -586,13 +586,13 @@ public final class JuiceGameTests {
         for (var item : List.of(ModItems.GRAPE_BUCKET.get(), wine)) {
             var drink = new ItemStack(item, 2);
             var effectNames = item == wine
-                    ? Component.translatable("potion.withDuration", Component.translatable("effect.minecraft.regeneration"), "00:05")
+                    ? Component.translatable("effect.minecraft.regeneration").append(" 00:05")
                     : ComponentUtils.formatList(List.of(
-                            Component.translatable("potion.withDuration", Component.translatable("potion.withAmplifier",
+                            Component.translatable("potion.withAmplifier",
                                     Component.translatable("effect.minecraft.speed"),
-                                    Component.translatableWithFallback("potion.potency.1", "2")), "01:05"),
-                            Component.translatable("potion.withDuration", Component.translatable("effect.minecraft.night_vision"),
-                                    "60:07")), Component.translatable(title + ".effect_separator"));
+                                    Component.translatableWithFallback("potion.potency.1", "2")).append(" 01:05"),
+                            Component.translatable("effect.minecraft.night_vision").append(" 60:07")),
+                            Component.translatable(title + ".effect_separator"));
             var withEffects = Component.translatable(title + ".effects", effectNames);
             var noEffects = Component.translatable(title + ".no_effects");
             var expectedRows = List.of(
@@ -961,7 +961,7 @@ public final class JuiceGameTests {
         test.assertTrue(rule.matchesMaker(maid), "the specified maid matches");
         test.assertFalse(rule.matchesMaker(otherMaid), "a different maid does not match");
         test.assertFalse(rule.matchesMaker(player), "a player with the same UUID does not match");
-        test.assertValueEqual(JuiceData.makerName(maid).getString(), "Test Maid [4a7c]", "maid name suffix");
+        test.assertValueEqual(JuiceData.makerName(maid).getString(), "Test Maid4a7c", "maid name suffix");
         test.assertValueEqual(JuiceData.makerName(player).getString(), "Test Player", "player name");
         test.succeed();
     }

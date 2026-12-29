@@ -72,7 +72,7 @@ public final class JuiceData {
     }
 
     public static Component maidName(Component name, UUID id) {
-        return name.copy().append(" [" + id.toString().substring(0, 4) + "]");
+        return name.copy().append(id.toString().substring(0, 4));
     }
 
     private static final Codec<List<Shares.Maker>> MAKERS = MAKER_CODEC.listOf(1, Shares.MAX_STORED_MAKERS);
