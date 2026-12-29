@@ -4,5 +4,6 @@
 /run/
 /run-*/
 /.idea/
+/.vscode/
 /local.properties
 *.iml
