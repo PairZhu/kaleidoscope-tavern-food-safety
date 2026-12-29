@@ -2,6 +2,11 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.28
+
+- Jade's standard tank display shows the leading maker and total maker count for signed fluids.
+- Item tooltip headings show the total maker count.
+
 ## 0.1.27
 
 - Create's Mechanical Mixer can blend fluids that differ only in their maker records. JEI shows four grape juice examples with maker shares in the slot tooltips.

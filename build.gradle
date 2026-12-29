@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'dev.tavernjuice'
-version = '0.1.27'
+version = '0.1.28'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 def localSettings = new Properties()
@@ -28,6 +28,8 @@ def tavernJar = providers.gradleProperty('tavernJar').map { file(it) }
         })
 def jeiJar = providers.gradleProperty('jeiJar').map { file(it) }
         .orElse(gameModsDir.map { new File(it, 'jei-1.21.1-neoforge-19.57.0.451.jar') })
+def jadeJar = providers.gradleProperty('jadeJar').map { file(it) }
+        .orElse(gameModsDir.map { new File(it, 'Jade-1.21.1-NeoForge-15.10.6.jar') })
 def kubejsJar = providers.gradleProperty('kubejsJar').map { file(it) }
         .orElse(gameModsDir.map { new File(it, 'kubejs-neoforge-2101.7.2-build.368.jar') })
 def rhinoJar = providers.gradleProperty('rhinoJar').map { file(it) }
@@ -69,7 +71,7 @@ configurations {
 
 dependencies {
     implementation files(tavernJar)
-    compileOnly files(kubejsJar, rhinoJar, jeiJar, createJar)
+    compileOnly files(kubejsJar, rhinoJar, jeiJar, jadeJar, createJar)
     gameTestImplementation sourceSets.main.output
     runtimeOnly files(createTestJars.orElse([]))
 }
@@ -94,7 +96,15 @@ def requireJei = tasks.register('requireJei') {
     }
 }
 
-tasks.named('compileJava') { dependsOn requireTavern, requireJei }
+def requireJade = tasks.register('requireJade') {
+    doLast {
+        if (!jadeJar.isPresent() || !jadeJar.get().isFile()) {
+            throw new GradleException('Pass -PjadeJar=<path to a Jade 15.10 NeoForge JAR for Minecraft 1.21.1>.')
+        }
+    }
+}
+
+tasks.named('compileJava') { dependsOn requireTavern, requireJei, requireJade }
 tasks.named('processResources') {
     inputs.property 'modVersion', project.version.toString()
     filesMatching('META-INF/neoforge.mods.toml') {

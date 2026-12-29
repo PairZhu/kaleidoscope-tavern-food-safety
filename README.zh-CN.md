@@ -21,7 +21,9 @@
 
 默认情况下，穿靴踩出的果汁计入总量，但不增加制作者。比如总量为 1,000 mB，两位制作者分别贡献 250 mB，其份额各为 25%。旧存档里没有记录的果汁也按未署名计入。混合后超出人数上限时，系统移除份额最小的条目，并按已有比例把移除份额分给保留条目。未署名占比保持原值。
 
-物品提示显示占比最高的三位。把有署名的饮品和一本普通书或一块空白的机械动力剪切板放进合成格，即可生成完整名单。饮品留在合成格里。
+物品提示在制作者标题旁显示总人数，下方列出占比最高的三位。把有署名的饮品和一本普通书或一块空白的机械动力剪切板放进合成格，即可生成完整名单。饮品留在合成格里。
+
+在 Jade 的标准储罐提示中，每种有署名的流体都会在名称旁显示占比最高的制作者及制作者总数。此提示适用于所有向 Jade 提供完整流体组件的储罐。
 
 ## 机器和装瓶
 
@@ -65,10 +67,10 @@
 
 ## 从源码构建
 
-使用 Java 21，在仓库根目录运行 Gradle Wrapper。构建使用本地的 Tavern、KubeJS、Rhino、JEI 和 Create JAR。
+使用 Java 21，在仓库根目录运行 Gradle Wrapper。构建使用本地的 Tavern、KubeJS、Rhino、JEI、Jade 和 Create JAR。
 
 ```powershell
-.\gradlew.bat build "-PtavernJar=D:/mods/kaleidoscopetavern-1.2.0-neoforge+mc1.21.1.jar" "-PkubejsJar=D:/mods/kubejs-neoforge-2101.7.2-build.368.jar" "-PrhinoJar=D:/mods/rhino-2101.2.7-build.85.jar" "-PjeiJar=D:/mods/jei-1.21.1-neoforge-19.57.0.451.jar" "-PcreateJar=D:/mods/create-1.21.1-6.0.10.jar"
+.\gradlew.bat build "-PtavernJar=D:/mods/kaleidoscopetavern-1.2.0-neoforge+mc1.21.1.jar" "-PkubejsJar=D:/mods/kubejs-neoforge-2101.7.2-build.368.jar" "-PrhinoJar=D:/mods/rhino-2101.2.7-build.85.jar" "-PjeiJar=D:/mods/jei-1.21.1-neoforge-19.57.0.451.jar" "-PjadeJar=D:/mods/Jade-1.21.1-NeoForge-15.10.6.jar" "-PcreateJar=D:/mods/create-1.21.1-6.0.10.jar"
 ```
 
 发布 JAR 位于 `build/libs`。本地开发可以在 `local.properties` 设置 `gameModsDir=D:/path/to/instance/mods`。构建成功后会覆盖已安装的附属模组并清理旧文件名的副本。要切换到其它 1.2.x 版本，使用 `-PtavernJar` 指定对应文件。

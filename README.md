@@ -21,7 +21,9 @@ The pressing tub tracks makers by the amount of juice they actually produce. Pla
 
 Juice made while wearing footwear counts toward the batch volume. With default settings it adds no maker, so two makers who each contributed 250 mB to a 1,000 mB batch each show 25%. Existing juice with no maker record is treated the same way. When a blend exceeds the configured limit, the smallest shares are removed and their shares are divided proportionally among the retained makers. The unsigned share is preserved.
 
-The tooltip shows up to three makers. Craft a signed drink with a regular book or a blank Create clipboard to get the full list. The original drink stays in the crafting grid.
+The item tooltip shows the total maker count in the heading and lists up to three makers. Craft a signed drink with a regular book or a blank Create clipboard to get the full list. The original drink stays in the crafting grid.
+
+In Jade's standard tank display, each signed fluid shows the highest-share maker and the total maker count next to the fluid name. This works for any tank that supplies the fluid's components to Jade.
 
 ## Machines and bottling
 
@@ -65,10 +67,10 @@ Use the [KubeJS API guide](docs/kubejs.md) to define custom machine recipes, cha
 
 ## Building from source
 
-Use Java 21 and run the Gradle wrapper from the repository root. The build compiles against local Tavern, KubeJS, Rhino, JEI, and Create JARs.
+Use Java 21 and run the Gradle wrapper from the repository root. The build compiles against local Tavern, KubeJS, Rhino, JEI, Jade, and Create JARs.
 
 ```powershell
-.\gradlew.bat build "-PtavernJar=D:/mods/kaleidoscopetavern-1.2.0-neoforge+mc1.21.1.jar" "-PkubejsJar=D:/mods/kubejs-neoforge-2101.7.2-build.368.jar" "-PrhinoJar=D:/mods/rhino-2101.2.7-build.85.jar" "-PjeiJar=D:/mods/jei-1.21.1-neoforge-19.57.0.451.jar" "-PcreateJar=D:/mods/create-1.21.1-6.0.10.jar"
+.\gradlew.bat build "-PtavernJar=D:/mods/kaleidoscopetavern-1.2.0-neoforge+mc1.21.1.jar" "-PkubejsJar=D:/mods/kubejs-neoforge-2101.7.2-build.368.jar" "-PrhinoJar=D:/mods/rhino-2101.2.7-build.85.jar" "-PjeiJar=D:/mods/jei-1.21.1-neoforge-19.57.0.451.jar" "-PjadeJar=D:/mods/Jade-1.21.1-NeoForge-15.10.6.jar" "-PcreateJar=D:/mods/create-1.21.1-6.0.10.jar"
 ```
 
 Find the release JAR in `build/libs`. For local development, you can set `gameModsDir=D:/path/to/instance/mods` in `local.properties`. A successful `build` then overwrites the installed add-on JAR and removes copies under its old filenames. Use `-PtavernJar` to select a different 1.2.x build explicitly.
