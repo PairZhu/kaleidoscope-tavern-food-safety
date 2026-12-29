@@ -2,6 +2,11 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.46
+
+- Barefoot Treading uses Wine Fox for maid category previews and the real model for individual maids loaded on the client or stored in the local player's inventory.
+- Individual maid names in maker displays include the first four characters of their UUID.
+
 ## 0.1.45
 
 - Barefoot Treading pairs grapes with their matching juice buckets, aligns the pressing tub and maker preview with the output, and places the maker and effect labels below their slots.

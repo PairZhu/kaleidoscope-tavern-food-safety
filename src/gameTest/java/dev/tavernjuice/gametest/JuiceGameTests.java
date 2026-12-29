@@ -938,6 +938,28 @@ public final class JuiceGameTests {
         test.succeed();
     }
 
+    @GameTest(template = "test_empty")
+    public static void individualMaidMakerEffect(GameTestHelper test) {
+        var id = UUID.fromString("4a7c0000-0000-4000-8000-000000000001");
+        var maid = new Shares.Maker(id, JuiceData.MAID_TYPE, "Test Maid", 500_000);
+        var otherMaid = new Shares.Maker(new UUID(0, 2), JuiceData.MAID_TYPE, "Test Maid", 500_000);
+        var player = new Shares.Maker(id, "minecraft:player", "Test Player", 500_000);
+        var drink = new ItemStack(ModItems.GRAPE_BUCKET.get());
+        var drinkId = BuiltInRegistries.ITEM.getKey(drink.getItem()).toString();
+        var selector = JuiceData.MAID_TYPE + "/" + id;
+        FoodSafetyScripts.API.makerEffect(List.of(drinkId), selector, 0.5, "minecraft:haste", 400, 1);
+
+        var rules = FoodSafetyScripts.applicableMakerEffects(drink, new Shares(List.of(maid)));
+        var rule = rules.stream().filter(effect -> effect.makerId().equals(selector)).findFirst().orElseThrow();
+        test.assertTrue(rule.isMaidRule() && id.equals(rule.makerUuid()), "JEI can resolve the typed maker selector");
+        test.assertTrue(rule.matchesMaker(maid), "the specified maid matches");
+        test.assertFalse(rule.matchesMaker(otherMaid), "a different maid does not match");
+        test.assertFalse(rule.matchesMaker(player), "a player with the same UUID does not match");
+        test.assertValueEqual(JuiceData.makerName(maid).getString(), "Test Maid [4a7c]", "maid name suffix");
+        test.assertValueEqual(JuiceData.makerName(player).getString(), "Test Player", "player name");
+        test.succeed();
+    }
+
     private static void assertParts(GameTestHelper test, FluidStack fluid, List<Integer> expected) {
         var shares = JuiceData.makers(fluid);
         test.assertTrue(shares != null, "pressed juice has no makers");

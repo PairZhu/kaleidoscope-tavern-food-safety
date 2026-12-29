@@ -50,7 +50,7 @@ FoodSafety.onMix(batch => {
 
 ## Effects after drinking
 
-Use `FoodSafety.makerEffect(drinkItemIds, makerId, minimumShare, effectId, ticks, amplifier)` to define a drink list, maker, threshold, and effect. An empty drink list applies to every supported Tavern drink. `makerId` accepts an entity type ID or a UUID. Use `minecraft:player` for every player, including players whose maker records contain individual UUIDs. Use `touhou_little_maid:maid` for every maid, or a UUID for one specific player or maid. Other entity type IDs match makers recorded under that species. `minimumShare` is a ratio, so `0.25` means 25%. The specified maker or category must contribute to the drink and meet or exceed the threshold. A threshold of `0` accepts any positive contribution. Rules are registered from `server_scripts`. Reloading those scripts replaces the previous rules and syncs the current list to connected clients, where JEI refreshes its examples.
+Use `FoodSafety.makerEffect(drinkItemIds, makerId, minimumShare, effectId, ticks, amplifier)` to define a drink list, maker, threshold, and effect. An empty drink list applies to every supported Tavern drink. `makerId` accepts an entity type ID or a UUID. Use `minecraft:player` for every player, including players whose maker records contain individual UUIDs. Use `touhou_little_maid:maid` for every maid, or a UUID for one specific player or maid. For a specific maid, use `touhou_little_maid:maid/<UUID>` to identify her as a maid in JEI even when she is out of view. JEI uses the maid's own model when she is loaded on the client or stored in the local player's inventory. The category and unavailable individual maids use the Wine Fox model. Other entity type IDs match makers recorded under that species. `minimumShare` is a ratio, so `0.25` means 25%. The specified maker or category must contribute to the drink and meet or exceed the threshold. A threshold of `0` accepts any positive contribution. Rules are registered from `server_scripts`. Reloading those scripts replaces the previous rules and syncs the current list to connected clients, where JEI refreshes its examples.
 
 `FoodSafety.onDrink(callback)` is the flexible interface. A callback can inspect any drink data and calculate different effects or parameters in JavaScript, but JEI cannot infer and list those custom behaviors. `FoodSafety.makerEffect(...)` is the convenient declarative interface. It directly maps a drink list, maker category or UUID, and share threshold to a fixed effect, and JEI can automatically show those rules. Use both when a script needs custom logic plus browsable standard rules.
 
@@ -62,6 +62,11 @@ FoodSafety.makerEffect(['kaleidoscope_tavern:grape_bucket'], 'minecraft:rabbit',
 // Use a UUID to target one specific player or maid.
 FoodSafety.makerEffect(['kaleidoscope_tavern:wine'], '00000000-0000-0000-0000-000000000001',
   0.10, 'minecraft:regeneration', 200, 0)
+
+// Target one maid and let JEI identify her even when she is out of view.
+FoodSafety.makerEffect(['kaleidoscope_tavern:grape_bucket'],
+  'touhou_little_maid:maid/4a7c0000-0000-4000-8000-000000000001',
+  0.50, 'minecraft:haste', 400, 1)
 
 // An empty list applies to all supported Tavern drinks.
 FoodSafety.makerEffect([], 'minecraft:warden', 0.10, 'minecraft:darkness', 200, 0)

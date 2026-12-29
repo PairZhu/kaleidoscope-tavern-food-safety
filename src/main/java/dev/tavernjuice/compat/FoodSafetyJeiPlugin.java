@@ -6,6 +6,7 @@ import com.github.ysbbbbbb.kaleidoscopetavern.init.ModFluids;
 import com.github.ysbbbbbb.kaleidoscopetavern.init.ModItems;
 import com.mojang.logging.LogUtils;
 import dev.tavernjuice.FoodSafetyConfig;
+import dev.tavernjuice.JuiceData;
 import dev.tavernjuice.TavernJuice;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
@@ -31,6 +32,7 @@ import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
@@ -40,6 +42,8 @@ import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.fml.ModList;
 import org.joml.Quaternionf;
@@ -62,6 +66,9 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
     private static final RecipeType<MakerEffectExample> MAKER_EFFECT =
             RecipeType.create(TavernJuice.ID, "maker_effect", MakerEffectExample.class);
     private static final String TEXT = "jei." + TavernJuice.ID + ".";
+    private static final ResourceLocation MAID_TYPE = ResourceLocation.parse(JuiceData.MAID_TYPE);
+    private static final String WINE_FOX_MODEL = "geckolib:winefox";
+    private static final ResourceLocation MAID_INFO = MAID_TYPE.withPath("maid_info");
     private static final Logger LOGGER = LogUtils.getLogger();
     private static IJeiRuntime runtime;
     private static List<MakerEffectExample> shownMakerEffects = List.of();
@@ -111,10 +118,10 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
                 new GrapeJuice(ModItems.GREEN_GRAPE.get(), ModItems.GREEN_GRAPE_BUCKET.get()));
         List<MakerEffectExample> examples = new ArrayList<>();
         for (var rule : FoodSafetyScripts.API.makerEffectsForJei()) {
-            UUID makerUuid = rule.makerId().contains(":") ? null : UUID.fromString(rule.makerId());
-            EntityType<?> makerType = makerUuid == null
-                    ? BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.parse(rule.makerId())).orElse(EntityType.PLAYER)
-                    : EntityType.PLAYER;
+            UUID makerUuid = rule.makerUuid();
+            ResourceLocation typeId = rule.isMaidRule() ? MAID_TYPE
+                    : makerUuid == null ? ResourceLocation.parse(rule.makerId()) : EntityType.getKey(EntityType.PLAYER);
+            EntityType<?> makerType = BuiltInRegistries.ENTITY_TYPE.getOptional(typeId).orElse(null);
             List<Item> drinks = rule.drinkItemIds().stream()
                     .map(id -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(id))).toList();
             List<GrapeJuice> juices = varieties.stream()
@@ -215,7 +222,10 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
         private final IDrawable icon;
         private final Map<EntityType<?>, Optional<LivingEntity>> previews = new HashMap<>();
         private final Map<UUID, PlayerPreview> playerPreviews = new HashMap<>();
+        private final Map<UUID, StoredMaidPreview> storedMaidPreviews = new HashMap<>();
         private ClientLevel previewLevel;
+
+        private record StoredMaidPreview(CustomData source, LivingEntity entity) {}
 
         private MakerEffectCategory(IGuiHelper gui) {
             icon = gui.createDrawableItemLike(ModBlocks.PRESSING_TUB.get());
@@ -248,8 +258,7 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
             var rule = recipe.rule();
             LivingEntity maker = preview(recipe);
             if (maker != null) drawMaker(graphics, maker);
-            Component makerName = maker instanceof PlayerPreview player ? player.makerName()
-                    : recipe.makerType().getDescription();
+            Component makerName = makerName(recipe, maker);
             int thresholdY = drawLabel(graphics, makerName, INPUT_CENTER, LABEL_Y, 66);
             if (rule.minimumShare() > 0) {
                 String percent = BigDecimal.valueOf(rule.minimumShare()).movePointRight(2)
@@ -266,14 +275,81 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
             if (previewLevel != client.level) {
                 previews.clear();
                 playerPreviews.clear();
+                storedMaidPreviews.clear();
                 previewLevel = client.level;
             }
             if (previewLevel == null) return null;
-            if (recipe.makerUuid() != null) {
-                return playerPreviews.computeIfAbsent(recipe.makerUuid(), id -> new PlayerPreview(previewLevel, id));
+            UUID id = recipe.makerUuid();
+            if (id != null) {
+                LivingEntity maid = findMaid(id, client.player == null ? null : client.player.getInventory());
+                if (maid != null) return maid;
+                if (!recipe.rule().isMaidRule()) {
+                    return playerPreviews.computeIfAbsent(id, uuid -> new PlayerPreview(previewLevel, uuid));
+                }
             }
+            if (recipe.makerType() == null) return null;
             if (recipe.makerType() == EntityType.PLAYER) return client.player;
             return previews.computeIfAbsent(recipe.makerType(), this::createPreview).orElse(null);
+        }
+
+        private LivingEntity findMaid(UUID id, Inventory inventory) {
+            for (Entity entity : previewLevel.entitiesForRendering()) {
+                if (id.equals(entity.getUUID()) && entity instanceof LivingEntity living && isMaid(living)) {
+                    return living;
+                }
+            }
+
+            var component = BuiltInRegistries.DATA_COMPONENT_TYPE.get(MAID_INFO);
+            if (inventory == null || component == null) return null;
+            for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+                if (!(inventory.getItem(slot).get(component) instanceof CustomData data)) continue;
+                CompoundTag stored = data.getUnsafe();
+                if (!stored.hasUUID("UUID") || !id.equals(stored.getUUID("UUID"))) continue;
+
+                StoredMaidPreview cached = storedMaidPreviews.get(id);
+                if (cached == null || cached.source() != data) {
+                    cached = new StoredMaidPreview(data, createStoredMaid(stored));
+                    storedMaidPreviews.put(id, cached);
+                }
+                return cached.entity();
+            }
+            storedMaidPreviews.remove(id);
+            return null;
+        }
+
+        private LivingEntity createStoredMaid(CompoundTag stored) {
+            try {
+                var type = BuiltInRegistries.ENTITY_TYPE.get(MAID_TYPE);
+                if (type == null || !(type.create(previewLevel) instanceof LivingEntity maid)) return null;
+                CompoundTag appearance = new CompoundTag();
+                for (String key : List.of("UUID", "CustomName", "model_id", "IsYsmModel",
+                        "YsmModelId", "YsmModelTexture", "YsmModelName")) {
+                    var tag = stored.get(key);
+                    if (tag != null) appearance.put(key, tag.copy());
+                }
+                maid.load(appearance);
+                return maid;
+            } catch (RuntimeException exception) {
+                LOGGER.warn("Could not load the stored maid for the JEI preview", exception);
+                return null;
+            }
+        }
+
+        private static boolean isMaid(LivingEntity entity) {
+            return MAID_TYPE.equals(BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()));
+        }
+
+        private static Component makerName(MakerEffectExample recipe, LivingEntity maker) {
+            UUID id = recipe.makerUuid();
+            if (id != null && (recipe.rule().isMaidRule() || (maker != null && isMaid(maker)))) {
+                Component name = maker != null && id.equals(maker.getUUID())
+                        ? maker.getName() : Component.translatable(MAID_TYPE.toLanguageKey("entity"));
+                return JuiceData.maidName(name, id);
+            }
+            if (maker instanceof PlayerPreview player) return player.makerName();
+            return recipe.makerType() == null
+                    ? Component.translatableWithFallback(MAID_TYPE.toLanguageKey("entity"), JuiceData.MAID_TYPE)
+                    : recipe.makerType().getDescription();
         }
 
         private void drawMaker(GuiGraphics graphics, LivingEntity entity) {
@@ -288,7 +364,17 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
         private Optional<LivingEntity> createPreview(EntityType<?> type) {
             try {
                 Entity entity = type.create(previewLevel);
-                if (entity instanceof LivingEntity living) return Optional.of(living);
+                if (entity instanceof LivingEntity living) {
+                    if (isMaid(living)) {
+                        // The maid mod is optional. Its public setter is stable across mappings.
+                        try {
+                            living.getClass().getMethod("setModelId", String.class).invoke(living, WINE_FOX_MODEL);
+                        } catch (ReflectiveOperationException exception) {
+                            LOGGER.warn("Could not select the Wine Fox model for the JEI preview", exception);
+                        }
+                    }
+                    return Optional.of(living);
+                }
             } catch (RuntimeException exception) {
                 LOGGER.warn("Could not create JEI maker preview entity {}", type, exception);
             }

@@ -29,6 +29,7 @@ import java.util.function.Consumer;
 
 public final class FoodSafetyScripts {
     public static final FoodSafetyScripts API = new FoodSafetyScripts();
+    private static final String MAID_SELECTOR_PREFIX = JuiceData.MAID_TYPE + "/";
 
     private final List<Recipe> recipes = new CopyOnWriteArrayList<>();
     private final List<Consumer<Batch>> mixerCallbacks = new CopyOnWriteArrayList<>();
@@ -75,16 +76,7 @@ public final class FoodSafetyScripts {
         if (drinks.size() != itemIds.size()) {
             throw new IllegalArgumentException("Drink item IDs must be unique");
         }
-        String maker = makerId;
-        try {
-            maker = UUID.fromString(makerId).toString();
-        } catch (IllegalArgumentException ignored) {
-            ResourceLocation entityType = ResourceLocation.parse(makerId);
-            if (BuiltInRegistries.ENTITY_TYPE.getOptional(entityType).isEmpty()) {
-                throw new IllegalArgumentException("Maker must be an entity type ID or UUID: " + makerId);
-            }
-            maker = entityType.toString();
-        }
+        String maker = normalizeMakerId(makerId);
         ResourceLocation effect = ResourceLocation.parse(effectId);
         if (BuiltInRegistries.MOB_EFFECT.getHolder(effect).isEmpty()) {
             throw new IllegalArgumentException("Unknown effect " + effectId);
@@ -93,6 +85,24 @@ public final class FoodSafetyScripts {
             throw new IllegalArgumentException("Invalid maker effect threshold or effect parameters");
         }
         makerEffects.add(new MakerEffect(drinks, maker, minimumShare, effect.toString(), ticks, amplifier));
+    }
+
+    private static String normalizeMakerId(String makerId) {
+        if (makerId.startsWith(MAID_SELECTOR_PREFIX)) {
+            return MAID_SELECTOR_PREFIX + UUID.fromString(makerId.substring(MAID_SELECTOR_PREFIX.length()));
+        }
+        if (!makerId.contains(":")) {
+            try {
+                return UUID.fromString(makerId).toString();
+            } catch (IllegalArgumentException ignored) {
+                // Unqualified entity IDs use the default Minecraft namespace.
+            }
+        }
+        ResourceLocation entityType = ResourceLocation.parse(makerId);
+        if (BuiltInRegistries.ENTITY_TYPE.getOptional(entityType).isEmpty()) {
+            throw new IllegalArgumentException("Unknown maker entity type: " + makerId);
+        }
+        return entityType.toString();
     }
 
     public List<MakerEffect> makerEffects() { return List.copyOf(makerEffects); }
@@ -167,7 +177,10 @@ public final class FoodSafetyScripts {
     }
 
     private static boolean matchesMaker(String makerId, Shares.Maker maker) {
-        return makerId.equals(maker.entityType()) || (maker.id() != null && makerId.equals(maker.id().toString()));
+        if (makerId.equals(maker.entityType())) return true;
+        if (maker.id() == null) return false;
+        return makerId.equals(maker.id().toString()) || (JuiceData.MAID_TYPE.equals(maker.entityType())
+                && makerId.equals(MAID_SELECTOR_PREFIX + maker.id()));
     }
 
     private static double makerShare(List<Shares.Maker> makers, String makerId) {
@@ -179,6 +192,17 @@ public final class FoodSafetyScripts {
                               String effectId, int ticks, int amplifier) {
         public MakerEffect {
             drinkItemIds = List.copyOf(drinkItemIds);
+        }
+
+        public boolean isMaidRule() {
+            return makerId.equals(JuiceData.MAID_TYPE) || makerId.startsWith(MAID_SELECTOR_PREFIX);
+        }
+
+        public UUID makerUuid() {
+            if (makerId.startsWith(MAID_SELECTOR_PREFIX)) {
+                return UUID.fromString(makerId.substring(MAID_SELECTOR_PREFIX.length()));
+            }
+            return makerId.contains(":") ? null : UUID.fromString(makerId);
         }
 
         private boolean appliesTo(String drinkId, Shares shares) {

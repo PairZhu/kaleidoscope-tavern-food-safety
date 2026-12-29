@@ -24,6 +24,7 @@ import java.util.Set;
 import java.util.UUID;
 
 public final class JuiceData {
+    public static final String MAID_TYPE = "touhou_little_maid:maid";
     private static final Codec<StoredMaker> STORED_MAKER = RecordCodecBuilder.create(instance -> instance.group(
             UUIDUtil.CODEC.optionalFieldOf("uuid").forGetter(StoredMaker::uuid),
             ResourceLocation.CODEC.optionalFieldOf("entity_type").forGetter(StoredMaker::entityType),
@@ -62,9 +63,16 @@ public final class JuiceData {
     }
 
     public static Component makerName(Shares.Maker maker) {
-        if (maker.id() != null) return Component.literal(maker.name());
+        if (maker.id() != null) {
+            Component name = Component.literal(maker.name());
+            return MAID_TYPE.equals(maker.entityType()) ? maidName(name, maker.id()) : name;
+        }
         ResourceLocation type = ResourceLocation.parse(maker.entityType());
         return Component.translatableWithFallback(type.toLanguageKey("entity"), type.toString());
+    }
+
+    public static Component maidName(Component name, UUID id) {
+        return name.copy().append(" [" + id.toString().substring(0, 4) + "]");
     }
 
     private static final Codec<List<Shares.Maker>> MAKERS = MAKER_CODEC.listOf(1, Shares.MAX_STORED_MAKERS);
