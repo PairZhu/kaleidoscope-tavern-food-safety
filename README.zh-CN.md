@@ -78,3 +78,4 @@
 沿用相同依赖配置运行 `.\gradlew.bat runGameTestServer` 可启动游戏测试，测试数据留在 `run-gametest`。测试机械动力管道时，用 `-PcreateTestJars=<JAR 路径>` 提供 Create 及其所需的运行依赖，多个路径用当前平台的路径分隔符连接。
 
 版本变化见[更新记录](CHANGELOG.zh-CN.md)。
+项目发布资料和 GitHub Actions 工作流见[发布信息](docs/release.zh-CN.md)。

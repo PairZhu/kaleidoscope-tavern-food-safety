@@ -78,3 +78,4 @@ Find the release JAR in `build/libs`. For local development, you can set `gameMo
 Run `.\gradlew.bat runGameTestServer` with the same dependency settings to run the in-game tests. Test data stays in `run-gametest`. To exercise the Create pipeline, pass `-PcreateTestJars=<jar paths>` with Create and its required runtime dependencies, separated by the platform's path separator.
 
 See the [changelog](CHANGELOG.md) for release changes.
+See the [release information](docs/release.md) for the project listing and GitHub Actions workflow.

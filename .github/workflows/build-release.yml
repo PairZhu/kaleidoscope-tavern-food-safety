@@ -1,0 +1,61 @@
+name: Build and prepare release
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build and verify
+        run: python3 .github/scripts/release.py build
+      - name: Package the release files
+        run: |
+          set -euo pipefail
+          jars=(build/libs/kaleidoscope-tavern-food-safety-*.jar)
+          args=()
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            args+=(--tag "$GITHUB_REF_NAME")
+          fi
+          python3 .github/scripts/release.py package "${jars[@]}" "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: food-safety-release
+          path: build/release/
+          if-no-files-found: error
+
+  release-draft:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: food-safety-release
+          path: dist
+      - name: Create GitHub Release draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.jar dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "Kaleidoscope Tavern: Food Safety ${GITHUB_REF_NAME#v}" \
+            --notes-file dist/release-notes.md

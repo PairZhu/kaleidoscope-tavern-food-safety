@@ -9,8 +9,9 @@ displayName="Kaleidoscope Tavern: Food Safety"
 authors="PairZhu"
 logoFile="food_safety_logo.png"
 description="""
-A Kaleidoscope Tavern add-on that tracks the makers of grape juice, wines, and cocktails.
-Blend or filter juice, bottle supported drinks at a tap, and craft a complete maker list.
+Track who made your grape juice and carry their shares into wine and cocktails.
+Blend batches, remove maker records with a filter, and craft a complete maker list.
+Optional integrations include Create mixing and bottling, JEI recipes, Jade tank tooltips, and KubeJS scripting.
 """
 
 [[mixins]]
