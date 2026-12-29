@@ -2,6 +2,10 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.50
+
+- Centered the mixer and filter's round outlets and added paired direction markers.
+
 ## 0.1.49
 
 - Simplified the mixer and filter outlet textures and removed the arrows.
