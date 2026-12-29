@@ -2,6 +2,10 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.43
+
+- Maker lists and JEI display effect durations as minutes and seconds and omit the level for level I effects.
+
 ## 0.1.42
 
 - Crafted maker lists show each maker's share and matching declarative drink effects on separate lines.

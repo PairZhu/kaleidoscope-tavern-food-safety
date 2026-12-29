@@ -20,6 +20,5 @@
   "jei.tavern_juice_provenance.maker_effect_title": "赤足踩踏",
   "jei.tavern_juice_provenance.maker_effect_maker": "制作者：%s",
   "jei.tavern_juice_provenance.maker_effect_rule": "%s 占比 ≥ %s%%",
-  "jei.tavern_juice_provenance.maker_effect_present": "%s参与制作",
-  "jei.tavern_juice_provenance.maker_effect_result": "%s 刻 · %s 级"
+  "jei.tavern_juice_provenance.maker_effect_present": "%s参与制作"
 }

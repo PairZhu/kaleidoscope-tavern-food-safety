@@ -26,6 +26,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
@@ -565,9 +566,10 @@ public final class JuiceGameTests {
         String juiceId = "kaleidoscope_tavern:grape_bucket";
         String wineId = "kaleidoscope_tavern:wine";
         UUID alice = new UUID(0, 1);
-        FoodSafetyScripts.API.makerEffect(List.of(juiceId), alice.toString(), 0.10, "minecraft:speed", 100, 0);
-        FoodSafetyScripts.API.makerEffect(List.of(juiceId), alice.toString(), 0.05, "minecraft:speed", 100, 1);
-        FoodSafetyScripts.API.makerEffect(List.of(juiceId), alice.toString(), 0.10, "minecraft:night_vision", 100, 0);
+        FoodSafetyScripts.API.makerEffect(List.of(juiceId), alice.toString(), 0.10, "minecraft:speed", 4000, 0);
+        FoodSafetyScripts.API.makerEffect(List.of(juiceId), alice.toString(), 0.05, "minecraft:speed", 1300, 1);
+        FoodSafetyScripts.API.makerEffect(List.of(juiceId), alice.toString(), 0.10, "minecraft:speed", 1200, 1);
+        FoodSafetyScripts.API.makerEffect(List.of(juiceId), alice.toString(), 0.10, "minecraft:night_vision", 72140, 0);
         FoodSafetyScripts.API.makerEffect(List.of(juiceId), alice.toString(), 0.11, "minecraft:haste", 100, 0);
         FoodSafetyScripts.API.makerEffect(List.of(wineId), "minecraft:player", 0.125, "minecraft:regeneration", 100, 0);
         var shares = new Shares(List.of(
@@ -583,10 +585,13 @@ public final class JuiceGameTests {
         for (var item : List.of(ModItems.GRAPE_BUCKET.get(), wine)) {
             var drink = new ItemStack(item, 2);
             var effectNames = item == wine
-                    ? Component.translatable("effect.minecraft.regeneration")
-                    : Component.translatable("effect.minecraft.speed")
-                            .append(Component.translatable(title + ".effect_separator"))
-                            .append(Component.translatable("effect.minecraft.night_vision"));
+                    ? Component.translatable("potion.withDuration", Component.translatable("effect.minecraft.regeneration"), "00:05")
+                    : ComponentUtils.formatList(List.of(
+                            Component.translatable("potion.withDuration", Component.translatable("potion.withAmplifier",
+                                    Component.translatable("effect.minecraft.speed"),
+                                    Component.translatableWithFallback("potion.potency.1", "2")), "01:05"),
+                            Component.translatable("potion.withDuration", Component.translatable("effect.minecraft.night_vision"),
+                                    "60:07")), Component.translatable(title + ".effect_separator"));
             var withEffects = Component.translatable(title + ".effects", effectNames);
             var noEffects = Component.translatable(title + ".no_effects");
             var expectedRows = List.of(
@@ -614,7 +619,7 @@ public final class JuiceGameTests {
                 var expected = expectedRows.subList(page * 8, (page + 1) * 8);
                 test.assertValueEqual(rows.size(), 15, "book page has eight rows with line breaks");
                 for (int row = 0; row < expected.size(); row++) {
-                    test.assertValueEqual(rows.get(row * 2).getString(), expected.get(row).getString(),
+                    test.assertValueEqual(rows.get(row * 2), expected.get(row),
                             "book shows maker and effect rows in share order");
                 }
                 test.assertValueEqual(rows.get(7).getContents(), Component.literal("\n").getContents(),
@@ -643,8 +648,8 @@ public final class JuiceGameTests {
                     var expected = expectedRows.subList(page * 6, Math.min(page * 6 + 6, expectedRows.size()));
                     test.assertValueEqual(rows.size(), expected.size(), "clipboard keeps both rows for each maker together");
                     for (int row = 0; row < rows.size(); row++) {
-                        var text = ComponentSerialization.CODEC.parse(ops, rows.getCompound(row).get("text")).getOrThrow();
-                        test.assertValueEqual(text.getString(), expected.get(row).getString(),
+                        var expectedText = ComponentSerialization.CODEC.encodeStart(ops, expected.get(row)).getOrThrow();
+                        test.assertValueEqual(rows.getCompound(row).get("text"), expectedText,
                                 "clipboard shows the same rows as the book");
                     }
                 }

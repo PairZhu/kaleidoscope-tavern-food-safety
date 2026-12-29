@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import dev.tavernjuice.compat.FoodSafetyScripts;
+import dev.tavernjuice.compat.FoodSafetyScripts.MakerEffect;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponentType;
@@ -14,7 +15,6 @@ import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.network.Filterable;
-import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.WrittenBookContent;
@@ -27,13 +27,18 @@ import org.jetbrains.annotations.Nullable;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.function.BinaryOperator;
 
 public final class MakerListRecipe extends CustomRecipe {
     private static final ResourceLocation CLIPBOARD = ResourceLocation.fromNamespaceAndPath("create", "clipboard");
     private static final ResourceLocation CLIPBOARD_CONTENT =
             ResourceLocation.fromNamespaceAndPath("create", "clipboard_content");
     private static final String TITLE = "item.tavern_juice_provenance.maker_list";
+    private static final BinaryOperator<MakerEffect> PREFERRED_EFFECT =
+            BinaryOperator.maxBy(Comparator.comparingInt(MakerEffect::amplifier).thenComparingInt(MakerEffect::ticks));
     // Reserve two rows per maker and keep each pair on the same page.
     private static final int BOOK_MAKERS_PER_PAGE = 4;
     private static final int CLIPBOARD_MAKERS_PER_PAGE = 3;
@@ -124,15 +129,18 @@ public final class MakerListRecipe extends CustomRecipe {
                         && !value.getAsJsonObject().has("copied_values")).isPresent();
     }
 
-    private static MakerEntry makerEntry(Shares.Maker maker, List<FoodSafetyScripts.MakerEffect> effects) {
-        var names = effects.stream().filter(rule -> rule.matchesMaker(maker)).map(FoodSafetyScripts.MakerEffect::effectId)
-                .distinct().map(id -> BuiltInRegistries.MOB_EFFECT.getOptional(ResourceLocation.parse(id))
-                        .map(MobEffect::getDisplayName).orElseGet(() -> Component.literal(id))).toList();
+    private static MakerEntry makerEntry(Shares.Maker maker, List<MakerEffect> effects) {
+        var byEffect = new LinkedHashMap<String, MakerEffect>();
+        for (MakerEffect rule : effects) {
+            if (rule.matchesMaker(maker)) byEffect.merge(rule.effectId(), rule, PREFERRED_EFFECT);
+        }
         var nameLine = Component.translatable(TITLE + ".maker", JuiceData.makerName(maker),
                 BigDecimal.valueOf(maker.parts(), 4).stripTrailingZeros().toPlainString());
-        var effectLine = names.isEmpty() ? Component.translatable(TITLE + ".no_effects")
+        var effectLine = byEffect.isEmpty() ? Component.translatable(TITLE + ".no_effects")
                 : Component.translatable(TITLE + ".effects",
-                        ComponentUtils.formatList(names, Component.translatable(TITLE + ".effect_separator")));
+                        ComponentUtils.formatList(byEffect.values(), Component.translatable(TITLE + ".effect_separator"),
+                                rule -> Component.translatable("potion.withDuration", rule.displayName(),
+                                        rule.displayDuration())));
         return new MakerEntry(nameLine, effectLine);
     }
 

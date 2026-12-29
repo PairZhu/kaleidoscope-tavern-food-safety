@@ -8,7 +8,9 @@ import dev.tavernjuice.FoodSafetyConfig;
 import dev.tavernjuice.JuiceData;
 import dev.tavernjuice.Shares;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -20,6 +22,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -186,6 +189,19 @@ public final class FoodSafetyScripts {
 
         public boolean matchesMaker(Shares.Maker maker) {
             return FoodSafetyScripts.matchesMaker(makerId, maker);
+        }
+
+        public Component displayName() {
+            Component name = BuiltInRegistries.MOB_EFFECT.getOptional(ResourceLocation.parse(effectId))
+                    .map(MobEffect::getDisplayName).orElseGet(() -> Component.literal(effectId));
+            if (amplifier == 0) return name;
+            return Component.translatable("potion.withAmplifier", name,
+                    Component.translatableWithFallback("potion.potency." + amplifier, Integer.toString(amplifier + 1)));
+        }
+
+        public String displayDuration() {
+            int seconds = ticks / 20;
+            return String.format(Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60);
         }
     }
 

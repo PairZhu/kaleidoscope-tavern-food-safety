@@ -174,12 +174,8 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
                             BigDecimal.valueOf(rule.minimumShare()).movePointRight(2)
                                     .stripTrailingZeros().toPlainString());
             drawWrapped(graphics, condition, 5, 48, 94);
-            Component effectName = BuiltInRegistries.MOB_EFFECT.getOptional(ResourceLocation.parse(rule.effectId()))
-                    .map(effect -> effect.getDisplayName())
-                    .orElseGet(() -> Component.literal(rule.effectId()));
-            drawWrapped(graphics, effectName, 106, 39, 80);
-            drawWrapped(graphics, Component.translatable(TEXT + "maker_effect_result",
-                    rule.ticks(), rule.amplifier() + 1), 106, 57, 80);
+            drawWrapped(graphics, rule.displayName(), 106, 39, 80);
+            drawWrapped(graphics, Component.literal(rule.displayDuration()), 106, 57, 80);
         }
 
         private void drawMaker(GuiGraphics graphics, EntityType<?> type) {
