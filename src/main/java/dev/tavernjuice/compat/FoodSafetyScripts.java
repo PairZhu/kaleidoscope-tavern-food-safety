@@ -59,11 +59,17 @@ public final class FoodSafetyScripts {
 
     public void onDrink(Consumer<Drink> callback) { drinkCallbacks.add(callback); }
 
-    public void makerEffect(String itemId, String makerId, double minimumShare,
+    public void makerEffect(List<String> itemIds, String makerId, double minimumShare,
                             String effectId, int ticks, int amplifier) {
-        ResourceLocation item = ResourceLocation.parse(itemId);
-        if (BuiltInRegistries.ITEM.getOptional(item).isEmpty()) {
-            throw new IllegalArgumentException("Unknown drink item " + itemId);
+        List<String> drinks = itemIds.stream().map(itemId -> {
+            ResourceLocation item = ResourceLocation.parse(itemId);
+            if (BuiltInRegistries.ITEM.getOptional(item).isEmpty()) {
+                throw new IllegalArgumentException("Unknown drink item " + itemId);
+            }
+            return item.toString();
+        }).distinct().toList();
+        if (drinks.size() != itemIds.size()) {
+            throw new IllegalArgumentException("Drink item IDs must be unique");
         }
         String maker = makerId;
         try {
@@ -82,7 +88,7 @@ public final class FoodSafetyScripts {
         if (!Double.isFinite(minimumShare) || minimumShare < 0 || ticks < 1 || amplifier < 0 || amplifier > 255) {
             throw new IllegalArgumentException("Invalid maker effect threshold or effect parameters");
         }
-        makerEffects.add(new MakerEffect(item.toString(), maker, minimumShare, effect.toString(), ticks, amplifier));
+        makerEffects.add(new MakerEffect(drinks, maker, minimumShare, effect.toString(), ticks, amplifier));
     }
 
     public List<MakerEffect> makerEffects() { return List.copyOf(makerEffects); }
@@ -135,7 +141,7 @@ public final class FoodSafetyScripts {
 
         Drink drink = new Drink(consumer, item);
         for (MakerEffect rule : API.makerEffects) {
-            if (rule.drinkItemId().equals(drink.getItemId())
+            if ((rule.drinkItemIds().isEmpty() || rule.drinkItemIds().contains(drink.getItemId()))
                     && drink.makerShare(rule.makerId()) > rule.minimumShare()) {
                 drink.effect(rule.effectId(), rule.ticks(), rule.amplifier());
             }
@@ -149,8 +155,11 @@ public final class FoodSafetyScripts {
         }
     }
 
-    public record MakerEffect(String drinkItemId, String makerId, double minimumShare,
+    public record MakerEffect(List<String> drinkItemIds, String makerId, double minimumShare,
                               String effectId, int ticks, int amplifier) {
+        public MakerEffect {
+            drinkItemIds = List.copyOf(drinkItemIds);
+        }
     }
 
     public record Recipe(Fluid first, int firstMb, Fluid second, int secondMb, Fluid output, int outputMb) {

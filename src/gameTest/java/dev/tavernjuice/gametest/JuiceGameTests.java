@@ -829,7 +829,7 @@ public final class JuiceGameTests {
     public static void declarativeMakerEffect(GameTestHelper test) {
         var player = test.makeMockPlayer(GameType.SURVIVAL);
         var itemId = ResourceLocation.fromNamespaceAndPath("kaleidoscope_tavern", "grape_bucket");
-        FoodSafetyScripts.API.makerEffect(itemId.toString(), "minecraft:villager", 0.25,
+        FoodSafetyScripts.API.makerEffect(List.of(itemId.toString()), "minecraft:villager", 0.25,
                 "minecraft:jump_boost", 600, 1);
 
         var exactThreshold = new ItemStack(BuiltInRegistries.ITEM.get(itemId));

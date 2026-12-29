@@ -50,16 +50,19 @@ FoodSafety.onMix(batch => {
 
 ## Effects after drinking
 
-Use `FoodSafety.makerEffect(drinkItemId, makerId, minimumShare, effectId, ticks, amplifier)` to define a drink, maker, threshold, and effect. `makerId` accepts an entity type ID such as `minecraft:rabbit`, or a UUID for one specific player or maid. `minimumShare` is a ratio, so `0.25` means 25%. The effect applies only when that maker's share is strictly greater than the threshold. Rules are registered from `server_scripts`. Reloading those scripts replaces the previous rules and syncs the current list to connected clients, where JEI refreshes its examples.
+Use `FoodSafety.makerEffect(drinkItemIds, makerId, minimumShare, effectId, ticks, amplifier)` to define a drink list, maker, threshold, and effect. An empty drink list applies to every supported Tavern drink. `makerId` accepts an entity type ID such as `minecraft:rabbit`, or a UUID for one specific player or maid. `minimumShare` is a ratio, so `0.25` means 25%. The effect applies only when that maker's share is strictly greater than the threshold. Rules are registered from `server_scripts`. Reloading those scripts replaces the previous rules and syncs the current list to connected clients, where JEI refreshes its examples.
 
 ```js
 // More than 25% rabbit contribution in grape juice grants Jump Boost II for 30 seconds.
-FoodSafety.makerEffect('kaleidoscope_tavern:grape_bucket', 'minecraft:rabbit',
+FoodSafety.makerEffect(['kaleidoscope_tavern:grape_bucket'], 'minecraft:rabbit',
   0.25, 'minecraft:jump_boost', 600, 1)
 
 // Use a UUID to target one specific player or maid.
-FoodSafety.makerEffect('kaleidoscope_tavern:wine', '00000000-0000-0000-0000-000000000001',
+FoodSafety.makerEffect(['kaleidoscope_tavern:wine'], '00000000-0000-0000-0000-000000000001',
   0.10, 'minecraft:regeneration', 200, 0)
+
+// An empty list applies to all supported Tavern drinks.
+FoodSafety.makerEffect([], 'minecraft:warden', 0.10, 'minecraft:darkness', 200, 0)
 ```
 
 Entity type IDs match the recorded species entries. UUIDs match one individual player or maid entry. Concentrated cocktails can have a share greater than `1.0`.

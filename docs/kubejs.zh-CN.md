@@ -50,16 +50,19 @@ FoodSafety.onMix(batch => {
 
 ## 饮用效果
 
-使用 `FoodSafety.makerEffect(drinkItemId, makerId, minimumShare, effectId, ticks, amplifier)` 明确指定饮品、制作者、阈值和效果。`makerId` 可以是 `minecraft:rabbit` 这样的实体种类 ID，也可以是玩家或女仆个人 UUID。`minimumShare` 是比例值，`0.25` 表示 25%。只有该制作者占比严格大于阈值时才会施加效果。规则可在 `server_scripts` 注册，重载脚本会替换之前注册的规则，并把当前规则同步给已连接客户端，由 JEI 刷新对应示例。
+使用 `FoodSafety.makerEffect(drinkItemIds, makerId, minimumShare, effectId, ticks, amplifier)` 明确指定饮品列表、制作者、阈值和效果。空饮品列表表示对所有受支持的森罗酒馆饮品生效。`makerId` 可以是 `minecraft:rabbit` 这样的实体种类 ID，也可以是玩家或女仆个人 UUID。`minimumShare` 是比例值，`0.25` 表示 25%。只有该制作者占比严格大于阈值时才会施加效果。规则可在 `server_scripts` 注册，重载脚本会替换之前注册的规则，并把当前规则同步给已连接客户端，由 JEI 刷新对应示例。
 
 ```js
 // 葡萄汁中的兔子贡献超过 25% 时，给予 30 秒跳跃提升 II。
-FoodSafety.makerEffect('kaleidoscope_tavern:grape_bucket', 'minecraft:rabbit',
+FoodSafety.makerEffect(['kaleidoscope_tavern:grape_bucket'], 'minecraft:rabbit',
   0.25, 'minecraft:jump_boost', 600, 1)
 
 // 用 UUID 指定某一位玩家或女仆。
-FoodSafety.makerEffect('kaleidoscope_tavern:wine', '00000000-0000-0000-0000-000000000001',
+FoodSafety.makerEffect(['kaleidoscope_tavern:wine'], '00000000-0000-0000-0000-000000000001',
   0.10, 'minecraft:regeneration', 200, 0)
+
+// 空列表表示对所有受支持的森罗酒馆饮品生效。
+FoodSafety.makerEffect([], 'minecraft:warden', 0.10, 'minecraft:darkness', 200, 0)
 ```
 
 实体种类 ID 匹配记录的物种制作者，UUID 匹配某一位玩家或女仆的个人记录。浓缩鸡尾酒的制作者占比可以大于 `1.0`。

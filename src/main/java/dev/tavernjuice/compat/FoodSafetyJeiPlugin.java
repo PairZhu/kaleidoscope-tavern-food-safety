@@ -68,10 +68,13 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
     }
 
     private static List<MakerEffectExample> makerEffectExamples() {
-        return FoodSafetyScripts.API.makerEffectsForJei().stream().map(rule ->
-                new MakerEffectExample(new net.minecraft.world.item.ItemStack(
-                        net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
-                                ResourceLocation.parse(rule.drinkItemId()))), rule)).toList();
+        return FoodSafetyScripts.API.makerEffectsForJei().stream().flatMap(rule -> {
+            var ids = rule.drinkItemIds().isEmpty()
+                    ? List.of("kaleidoscope_tavern:grape_bucket")
+                    : rule.drinkItemIds();
+            return ids.stream().map(id -> new MakerEffectExample(new net.minecraft.world.item.ItemStack(
+                    net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.parse(id))), rule));
+        }).toList();
     }
 
     private static void refreshMakerEffects() {

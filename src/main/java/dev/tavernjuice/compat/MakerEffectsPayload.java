@@ -15,7 +15,7 @@ public record MakerEffectsPayload(List<FoodSafetyScripts.MakerEffect> rules) imp
             ResourceLocation.fromNamespaceAndPath(TavernJuice.ID, "maker_effect_rules"));
     private static final StreamCodec<RegistryFriendlyByteBuf, FoodSafetyScripts.MakerEffect> RULE_CODEC =
             StreamCodec.composite(
-                    ByteBufCodecs.STRING_UTF8, FoodSafetyScripts.MakerEffect::drinkItemId,
+                    ByteBufCodecs.collection(ArrayList::new, ByteBufCodecs.STRING_UTF8), FoodSafetyScripts.MakerEffect::drinkItemIds,
                     ByteBufCodecs.STRING_UTF8, FoodSafetyScripts.MakerEffect::makerId,
                     ByteBufCodecs.DOUBLE, FoodSafetyScripts.MakerEffect::minimumShare,
                     ByteBufCodecs.STRING_UTF8, FoodSafetyScripts.MakerEffect::effectId,

@@ -2,6 +2,10 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.31
+
+- The declarative maker effect API now takes a list of drink item IDs. An empty list applies the rule to every supported Tavern drink.
+
 ## 0.1.30
 
 - Added declarative KubeJS drink effect rules that target a drink item and maker entity type or UUID above a strict share threshold. Server script reloads sync the rules to clients and refresh JEI examples.
