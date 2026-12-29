@@ -21,26 +21,26 @@ import mezz.jei.api.registration.IRecipeRegistration;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.animal.Cod;
-import net.minecraft.world.entity.animal.Pufferfish;
-import net.minecraft.world.entity.animal.Rabbit;
-import net.minecraft.world.entity.animal.Salmon;
-import net.minecraft.world.entity.animal.TropicalFish;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.fml.ModList;
-
-import java.util.List;
-import java.util.HashMap;
-import java.util.Map;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import org.slf4j.Logger;
+
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 @JeiPlugin
 public final class FoodSafetyJeiPlugin implements IModPlugin {
@@ -52,7 +52,6 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static IJeiRuntime runtime;
     private static List<MakerEffectExample> shownMakerEffects = List.of();
-    private static final Map<EntityType<?>, LivingEntity> DISPLAY_ENTITIES = new HashMap<>();
 
     @Override
     public ResourceLocation getPluginUid() {
@@ -85,6 +84,12 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
         refreshMakerEffects();
     }
 
+    @Override
+    public void onRuntimeUnavailable() {
+        runtime = null;
+        shownMakerEffects = List.of();
+    }
+
     private static List<MakerEffectExample> makerEffectExamples() {
         return FoodSafetyScripts.API.makerEffectsForJei().stream().flatMap(rule -> {
             var ids = rule.drinkItemIds().isEmpty()
@@ -104,38 +109,6 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
         } catch (IllegalArgumentException ignored) {
             ResourceLocation id = ResourceLocation.parse(makerId);
             return net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(id).orElse(EntityType.PLAYER);
-        }
-    }
-
-    private static LivingEntity makerEntity(EntityType<?> type) {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (type == EntityType.PLAYER && minecraft.player != null) return minecraft.player;
-        if (minecraft.level == null) return null;
-        LivingEntity cached = DISPLAY_ENTITIES.get(type);
-        if (cached != null && cached.level() == minecraft.level) return cached;
-        try {
-            Entity entity;
-            if (type == EntityType.RABBIT) entity = new Rabbit(EntityType.RABBIT, minecraft.level);
-            else if (type == EntityType.COD) entity = new Cod(EntityType.COD, minecraft.level);
-            else if (type == EntityType.SALMON) entity = new Salmon(EntityType.SALMON, minecraft.level);
-            else if (type == EntityType.TROPICAL_FISH) entity = new TropicalFish(EntityType.TROPICAL_FISH, minecraft.level);
-            else if (type == EntityType.PUFFERFISH) entity = new Pufferfish(EntityType.PUFFERFISH, minecraft.level);
-            else entity = type.create(minecraft.level);
-            if (entity instanceof LivingEntity living) {
-                DISPLAY_ENTITIES.put(type, living);
-                return living;
-            }
-        } catch (RuntimeException exception) {
-            LOGGER.warn("Could not create JEI maker preview entity {}", type, exception);
-        }
-        return null;
-    }
-
-    private static void drawMaker(GuiGraphics graphics, EntityType<?> type) {
-        LivingEntity entity = makerEntity(type);
-        if (entity != null) {
-            InventoryScreen.renderEntityInInventoryFollowsMouse(graphics, 70, 0, 70, 48,
-                    30, 105.0F, 24.0F, 0.0F, entity);
         }
     }
 
@@ -167,6 +140,8 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
         private final Component title = Component.translatable(TEXT + "maker_effect_title");
         private final IDrawable icon;
         private final IDrawable arrow;
+        private final Map<EntityType<?>, Optional<LivingEntity>> previews = new HashMap<>();
+        private ClientLevel previewLevel;
 
         private MakerEffectCategory(IGuiHelper gui) {
             icon = gui.createDrawableItemLike(ModBlocks.PRESSING_TUB.get());
@@ -177,7 +152,7 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
         @Override public Component getTitle() { return title; }
         @Override public IDrawable getIcon() { return icon; }
         @Override public int getWidth() { return 190; }
-        @Override public int getHeight() { return 60; }
+        @Override public int getHeight() { return 68; }
 
         @Override
         public void setRecipe(IRecipeLayoutBuilder builder, MakerEffectExample recipe, IFocusGroup focuses) {
@@ -190,14 +165,48 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
                          double mouseX, double mouseY) {
             var rule = recipe.rule();
             drawMaker(graphics, recipe.makerType());
-            arrow.draw(graphics, 116, 17);
-            drawWrapped(graphics, Component.translatable(TEXT + "maker_effect_rule", rule.makerId(),
-                    rule.minimumShare() * 100), 28, 50, 90);
+            arrow.draw(graphics, 119, 17);
+            Component makerName = rule.makerId().contains(":") ? recipe.makerType().getDescription()
+                    : Component.literal(rule.makerId());
+            String threshold = BigDecimal.valueOf(rule.minimumShare()).movePointRight(2)
+                    .stripTrailingZeros().toPlainString();
+            drawWrapped(graphics, Component.translatable(TEXT + "maker_effect_rule", makerName, threshold),
+                    5, 48, 94);
             Component effectName = BuiltInRegistries.MOB_EFFECT.getOptional(ResourceLocation.parse(rule.effectId()))
                     .map(effect -> effect.getDisplayName())
                     .orElseGet(() -> Component.literal(rule.effectId()));
-            drawWrapped(graphics, Component.translatable(TEXT + "maker_effect_result", effectName,
-                    rule.ticks(), rule.amplifier() + 1), 128, 50, 60);
+            drawWrapped(graphics, effectName, 106, 39, 80);
+            drawWrapped(graphics, Component.translatable(TEXT + "maker_effect_result",
+                    rule.ticks(), rule.amplifier() + 1), 106, 57, 80);
+        }
+
+        private void drawMaker(GuiGraphics graphics, EntityType<?> type) {
+            Minecraft client = Minecraft.getInstance();
+            if (previewLevel != client.level) {
+                previews.clear();
+                previewLevel = client.level;
+            }
+            if (previewLevel == null) return;
+            LivingEntity entity = type == EntityType.PLAYER ? client.player
+                    : previews.computeIfAbsent(type, this::createPreview).orElse(null);
+            if (entity == null) return;
+
+            float scale = Math.min(52.0F, Math.min(32.0F / entity.getBbHeight(), 34.0F / entity.getBbWidth()));
+            float yaw = (float) Math.toRadians(145 - entity.yBodyRot);
+            Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI).rotateY(yaw);
+            // JEI translates the pose to the recipe. The inventory shortcut clips in screen coordinates.
+            InventoryScreen.renderEntityInInventory(graphics, 87, 23, scale,
+                    new Vector3f(0, entity.getBbHeight() / 2, 0), rotation, null, entity);
+        }
+
+        private Optional<LivingEntity> createPreview(EntityType<?> type) {
+            try {
+                Entity entity = type.create(previewLevel);
+                if (entity instanceof LivingEntity living) return Optional.of(living);
+            } catch (RuntimeException exception) {
+                LOGGER.warn("Could not create JEI maker preview entity {}", type, exception);
+            }
+            return Optional.empty();
         }
 
         private static void drawWrapped(GuiGraphics graphics, Component text, int x, int y, int width) {

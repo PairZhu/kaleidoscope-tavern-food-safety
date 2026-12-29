@@ -2,6 +2,10 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.40
+
+- Fixed Barefoot Treading previews being clipped by the inventory renderer in JEI. Preview models scale to fit the card, and effect details have their own line.
+
 ## 0.1.39
 
 - Constructed the vanilla rabbit and fish preview entities explicitly for Barefoot Treading JEI recipes.

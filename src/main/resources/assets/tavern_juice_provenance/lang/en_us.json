@@ -16,5 +16,5 @@
   "jei.tavern_juice_provenance.maker_effect_title": "Barefoot Treading",
   "jei.tavern_juice_provenance.maker_effect_maker": "Maker: %s",
   "jei.tavern_juice_provenance.maker_effect_rule": "%s contribution > %s%%",
-  "jei.tavern_juice_provenance.maker_effect_result": "%s · %s ticks · Level %s"
+  "jei.tavern_juice_provenance.maker_effect_result": "%s ticks · Lv. %s"
 }

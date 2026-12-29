@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'dev.tavernjuice'
-version = '0.1.39'
+version = '0.1.40'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 def localSettings = new Properties()
