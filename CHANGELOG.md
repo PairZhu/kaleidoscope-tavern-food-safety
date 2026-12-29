@@ -2,6 +2,10 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.34
+
+- Fixed singleplayer world creation and existing world loading crashing when KubeJS scripts reload before the integrated server exists.
+
 ## 0.1.33
 
 - Documented player and maid maker categories alongside UUID targeting. Category rules aggregate individual records and generate JEI examples, while callbacks remain available for custom logic.
