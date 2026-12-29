@@ -2,6 +2,10 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.49
+
+- Simplified the mixer and filter outlet textures and removed the arrows.
+
 ## 0.1.48
 
 - Maker displays append maid UUID prefixes directly to names. Crafted maker lists show effect durations after a space.
