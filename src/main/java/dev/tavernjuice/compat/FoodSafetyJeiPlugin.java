@@ -1,6 +1,7 @@
 package dev.tavernjuice.compat;
 
 import com.github.ysbbbbbb.kaleidoscopetavern.init.ModFluids;
+import com.github.ysbbbbbb.kaleidoscopetavern.init.ModBlocks;
 import dev.tavernjuice.FoodSafetyConfig;
 import dev.tavernjuice.TavernJuice;
 import mezz.jei.api.IModPlugin;
@@ -18,9 +19,14 @@ import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.fml.ModList;
 
@@ -72,9 +78,36 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
             var ids = rule.drinkItemIds().isEmpty()
                     ? List.of("kaleidoscope_tavern:grape_bucket")
                     : rule.drinkItemIds();
-            return ids.stream().map(id -> new MakerEffectExample(new net.minecraft.world.item.ItemStack(
-                    net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.parse(id))), rule));
+            EntityType<?> makerType = makerType(rule.makerId());
+            return ids.stream().map(id -> new MakerEffectExample(makerType, makerEntity(makerType),
+                    new ItemStack(ModBlocks.PRESSING_TUB.get()),
+                    new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.parse(id))), rule));
         }).toList();
+    }
+
+    private static EntityType<?> makerType(String makerId) {
+        try {
+            java.util.UUID.fromString(makerId);
+            return EntityType.PLAYER;
+        } catch (IllegalArgumentException ignored) {
+            ResourceLocation id = ResourceLocation.parse(makerId);
+            return net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(id).orElse(EntityType.PLAYER);
+        }
+    }
+
+    private static LivingEntity makerEntity(EntityType<?> type) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (type == EntityType.PLAYER && minecraft.player != null) return minecraft.player;
+        if (minecraft.level == null) return null;
+        Entity entity = type.create(minecraft.level);
+        return entity instanceof LivingEntity living ? living : null;
+    }
+
+    private static void drawMaker(GuiGraphics graphics, LivingEntity entity) {
+        if (entity != null) {
+            InventoryScreen.renderEntityInInventoryFollowsAngle(graphics, 48, 3, 104, 43,
+                    20, 0.0F, 0.0F, 0.0F, entity);
+        }
     }
 
     private static void refreshMakerEffects() {
@@ -93,44 +126,51 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         registration.addRecipeCatalysts(MIXER, TavernJuice.MIXER.get());
         registration.addRecipeCatalysts(FILTER, TavernJuice.FILTER.get());
+        registration.addRecipeCatalysts(MAKER_EFFECT, ModBlocks.PRESSING_TUB.get());
     }
 
     private record Example(Fluid fluid) {}
 
-    private record MakerEffectExample(net.minecraft.world.item.ItemStack drink, FoodSafetyScripts.MakerEffect rule) {}
+    private record MakerEffectExample(EntityType<?> makerType, LivingEntity makerEntity, ItemStack basin, ItemStack drink,
+                                      FoodSafetyScripts.MakerEffect rule) {}
 
     private static final class MakerEffectCategory implements IRecipeCategory<MakerEffectExample> {
         private final Component title = Component.translatable(TEXT + "maker_effect_title");
         private final IDrawable icon;
+        private final IDrawable arrow;
 
         private MakerEffectCategory(IGuiHelper gui) {
-            icon = gui.createDrawableItemLike(TavernJuice.MIXER.get());
+            icon = gui.createDrawableItemLike(ModBlocks.PRESSING_TUB.get());
+            arrow = gui.getRecipeArrow();
         }
 
         @Override public RecipeType<MakerEffectExample> getRecipeType() { return MAKER_EFFECT; }
         @Override public Component getTitle() { return title; }
         @Override public IDrawable getIcon() { return icon; }
         @Override public int getWidth() { return 190; }
-        @Override public int getHeight() { return 52; }
+        @Override public int getHeight() { return 60; }
 
         @Override
         public void setRecipe(IRecipeLayoutBuilder builder, MakerEffectExample recipe, IFocusGroup focuses) {
-            builder.addInputSlot(5, 5).setStandardSlotBackground().addItemStack(recipe.drink());
+            builder.addInputSlot(5, 5).setStandardSlotBackground().addItemStack(recipe.basin());
+            builder.addOutputSlot(145, 15).setOutputSlotBackground().addItemStack(recipe.drink());
         }
 
         @Override
         public void draw(MakerEffectExample recipe, IRecipeSlotsView slots, GuiGraphics graphics,
                          double mouseX, double mouseY) {
             var rule = recipe.rule();
+            drawMaker(graphics, recipe.makerEntity());
+            arrow.draw(graphics, 116, 17);
             drawWrapped(graphics, Component.translatable(TEXT + "maker_effect_rule", rule.makerId(),
-                    rule.minimumShare() * 100), 42, 5);
+                    rule.minimumShare() * 100), 28, 43, 90);
             drawWrapped(graphics, Component.translatable(TEXT + "maker_effect_result", rule.effectId(),
-                    rule.ticks(), rule.amplifier() + 1), 42, 23);
+                    rule.ticks(), rule.amplifier() + 1), 128, 43, 60);
         }
 
-        private static void drawWrapped(GuiGraphics graphics, Component text, int x, int y) {
+        private static void drawWrapped(GuiGraphics graphics, Component text, int x, int y, int width) {
             var font = Minecraft.getInstance().font;
-            var lines = font.split(text, 142);
+            var lines = font.split(text, width);
             for (int index = 0; index < lines.size() && index < 2; index++) {
                 graphics.drawString(font, lines.get(index), x, y + index * 9, 0x333333, false);
             }

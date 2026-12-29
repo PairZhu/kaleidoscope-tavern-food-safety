@@ -19,3 +19,12 @@ FoodSafety.onDrink(drink => {
 
 FoodSafety.makerEffect(['kaleidoscope_tavern:grape_bucket'], 'minecraft:villager',
   0.25, 'minecraft:jump_boost', 600, 1)
+
+FoodSafety.makerEffect([], 'minecraft:rabbit', 0,
+  'minecraft:jump_boost', 600, 0)
+
+for (const fish of ['minecraft:cod', 'minecraft:salmon',
+  'minecraft:tropical_fish', 'minecraft:pufferfish']) {
+  FoodSafety.makerEffect([], fish, 0,
+    'minecraft:water_breathing', 600, 0)
+}

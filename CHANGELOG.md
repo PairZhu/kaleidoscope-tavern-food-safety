@@ -2,6 +2,14 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.36
+
+- Updated Barefoot Treading JEI recipes to show the Fruit Basin at the upper left and render the maker as a real entity in the center instead of using spawn eggs.
+
+## 0.1.35
+
+- Added a dedicated Barefoot Treading JEI category. The Fruit Basin and maker icons appear as recipe catalysts, with the maker, basin, drink, and effect shown in each recipe.
+
 ## 0.1.34
 
 - Fixed singleplayer world creation and existing world loading crashing when KubeJS scripts reload before the integrated server exists.
