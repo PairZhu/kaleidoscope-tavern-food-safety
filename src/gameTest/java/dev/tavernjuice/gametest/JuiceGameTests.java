@@ -298,10 +298,32 @@ public final class JuiceGameTests {
         test.setBlock(plainPos, ModBlocks.BARREL.get());
         BarrelBlockEntity signed = test.getBlockEntity(signedPos);
         BarrelBlockEntity plain = test.getBlockEntity(plainPos);
-        var half = Shares.combine(FIRST, 1000, SECOND, 1000, 16);
-        for (int i = 0; i < 2; i++) {
-            test.assertValueEqual(signed.getFluid().fill(juice(2000, half), EXECUTE), 2000, "brew batch fill");
+        var expected = new Shares(List.of(new Shares.Maker(new UUID(0, 1), "Player", 250_000),
+                new Shares.Maker(new UUID(0, 2), "Villager", 250_000)));
+        var source = new net.neoforged.neoforge.fluids.capability.templates.FluidTank(1000);
+        source.setFluid(juice(1000, FIRST));
+        var player = test.makeMockPlayer(GameType.SURVIVAL);
+        var bucket = FluidUtil.tryFillContainer(new ItemStack(Items.BUCKET), source, 1000, null, true);
+        test.assertTrue(bucket.isSuccess() && signed.addFluid(player, bucket.getResult()), "pour first juice bucket");
+
+        IFluidHandler inlet = signed.getFluid();
+        if (ModList.get().isLoaded("creategearsandtavern")) {
+            inlet = java.util.Arrays.stream(Direction.values())
+                    .map(side -> test.getLevel().getCapability(Capabilities.FluidHandler.BLOCK,
+                            signed.getBlockPos(), side))
+                    .filter(handler -> handler != null && handler.fill(juice(1000, SECOND), SIMULATE) == 1000)
+                    .findFirst().orElseThrow();
         }
+        var marked = juice(1000, SECOND);
+        marked.set(DataComponents.CUSTOM_NAME, Component.literal("Different batch"));
+        test.assertValueEqual(inlet.fill(marked, EXECUTE), 0, "reject other components");
+        test.assertValueEqual(inlet.fill(new FluidStack(Fluids.WATER, 1000), EXECUTE), 0, "reject other fluids");
+        test.assertValueEqual(inlet.fill(juice(1000, SECOND), SIMULATE), 1000, "simulate different makers");
+        test.assertValueEqual(signed.getFluid().getFluidAmount(), 1000, "simulation keeps volume");
+        test.assertValueEqual(JuiceData.makers(signed.getFluid().getFluid()), FIRST, "simulation keeps makers");
+        test.assertValueEqual(inlet.fill(juice(1000, SECOND), EXECUTE), 1000, "merge different makers");
+        test.assertValueEqual(inlet.fill(juice(2500, null), EXECUTE), 2000, "merge only the accepted unsigned juice");
+        test.assertValueEqual(JuiceData.makers(signed.getFluid().getFluid()), expected, "volume-weighted barrel makers");
         plain.getFluid().fill(juice(4000, null), EXECUTE);
         signed.closeLid(null);
         plain.closeLid(null);
@@ -312,7 +334,7 @@ public final class JuiceGameTests {
                     "kaleidoscope_tavern", "barrel/wine"), recipes), "bundled wine recipe mismatch");
             test.assertFalse(BuiltinBrewing.isUnmodified(ResourceLocation.fromNamespaceAndPath(
                     "kaleidoscope_tavern", "barrel/absent"), recipes), "non-bundled recipe accepted");
-            test.assertValueEqual(signed.getOutput().getStackInSlot(0).get(JuiceData.component()), half, "brewed provenance");
+            test.assertValueEqual(signed.getOutput().getStackInSlot(0).get(JuiceData.component()), expected, "brewed provenance");
             test.assertTrue(!plain.getOutput().getStackInSlot(0).has(JuiceData.component()), "unsigned wine was signed");
 
             if (ModList.get().isLoaded("creategearsandtavern")) {
@@ -322,7 +344,7 @@ public final class JuiceGameTests {
                         .filter(handler -> handler != null && !handler.drain(100, SIMULATE).isEmpty())
                         .findFirst().orElseThrow();
                 var sample = barrelPort.drain(100, SIMULATE);
-                test.assertValueEqual(JuiceData.makers(sample), half,
+                test.assertValueEqual(JuiceData.makers(sample), expected,
                         "barrel virtual wine preserves makers");
             }
 
@@ -338,13 +360,13 @@ public final class JuiceGameTests {
             test.assertTrue(carrier.isRemoved(), "item carrier not consumed");
             var origin = test.absolutePos(bottle);
             var drops = test.getLevel().getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(origin).inflate(1));
-            test.assertTrue(drops.stream().anyMatch(item -> half.equals(item.getItem().get(JuiceData.component()))),
+            test.assertTrue(drops.stream().anyMatch(item -> expected.equals(item.getItem().get(JuiceData.component()))),
                     "dropped bottle lost provenance");
             test.setBlock(bottle, ModBlocks.EMPTY_BOTTLE.get());
             signed.doTapExtract(test.getLevel(), test.absolutePos(tap));
             DrinkBlockEntity drink = test.getBlockEntity(bottle);
             var filled = drink.removeItem();
-            test.assertValueEqual(filled.get(JuiceData.component()), half, "last placed bottle provenance");
+            test.assertValueEqual(filled.get(JuiceData.component()), expected, "last placed bottle provenance");
             test.assertValueEqual(BottleBlockItem.getBrewLevel(filled), brewLevel, "placed bottle quality");
         });
     }

@@ -43,7 +43,7 @@ With Create installed, a Mechanical Mixer can also blend two batches already in 
 
 ## Brewing and cocktails
 
-Tavern's brewing barrel needs **4,000 mB**. Fill it using batches that match in both fluid and components, then close the lid. Tavern's built-in grape juice recipes carry makers into the finished wine, including wine bottled at a tap.
+Tavern's brewing barrel needs **4,000 mB**. When filling it by hand or through a supported pipe connection, grape juice batches combine if the fluid and all components other than makers match. The barrel weights each maker's share by the amount it actually accepts, including any unsigned juice in the total. Close the lid to brew. Tavern's built-in grape juice recipes carry makers into the finished wine, including wine bottled at a tap.
 
 The shaker adds the maker contributions from all three slots for built-in recipes and Tavern's fallback cocktail. Different wines can contribute to the same cocktail. Each contribution is the ingredient's volume multiplied by its maker's share. The shaker adds these amounts for each maker and divides by the 250 mB serving size. Two fully signed 250 mB bottles from the same maker contribute 500 mB to the cocktail, shown as 200%.
 

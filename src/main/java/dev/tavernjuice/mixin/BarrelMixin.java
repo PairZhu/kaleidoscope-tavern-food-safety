@@ -9,6 +9,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import dev.tavernjuice.BuiltinBrewing;
 import dev.tavernjuice.JuiceData;
+import dev.tavernjuice.block.BarrelJuiceTank;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.server.level.ServerLevel;
@@ -32,6 +33,12 @@ abstract class BarrelMixin {
 
     @Unique
     private ItemStack tavernJuice$placedBottle;
+
+    @WrapOperation(method = "<init>", at = @At(value = "NEW",
+            target = "(I)Lnet/neoforged/neoforge/fluids/capability/templates/FluidTank;"))
+    private FluidTank tavernJuice$createJuiceTank(int capacity, Operation<FluidTank> original) {
+        return new BarrelJuiceTank(capacity, (BarrelBlockEntity) (Object) this);
+    }
 
     @WrapOperation(method = "lambda$tick$0", at = @At(value = "INVOKE",
             target = "Lcom/github/ysbbbbbb/kaleidoscopetavern/crafting/recipe/BarrelRecipe;assemble(Lcom/github/ysbbbbbb/kaleidoscopetavern/crafting/container/BarrelRecipeContainer;Lnet/minecraft/core/HolderLookup$Provider;)Lnet/minecraft/world/item/ItemStack;"))

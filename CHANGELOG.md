@@ -2,6 +2,10 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.29
+
+- Brewing barrels combine compatible grape juice batches and weight maker shares by the amount accepted.
+
 ## 0.1.28
 
 - Jade's standard tank display shows the leading maker and total maker count for signed fluids.
