@@ -947,7 +947,13 @@ public final class JuiceGameTests {
         var drink = new ItemStack(ModItems.GRAPE_BUCKET.get());
         var drinkId = BuiltInRegistries.ITEM.getKey(drink.getItem()).toString();
         var selector = JuiceData.MAID_TYPE + "/" + id;
-        FoodSafetyScripts.API.makerEffect(List.of(drinkId), selector, 0.5, "minecraft:haste", 400, 1);
+        if (ModList.get().isLoaded("touhou_little_maid") && ModList.get().isLoaded("kubejs")) {
+            test.assertTrue(FoodSafetyScripts.API.makerEffects().stream()
+                            .anyMatch(rule -> selector.equals(rule.makerId()) && rule.drinkItemIds().contains(drinkId)),
+                    "KubeJS registered the individual maid rule");
+        } else {
+            FoodSafetyScripts.API.makerEffect(List.of(drinkId), selector, 0.5, "minecraft:haste", 400, 1);
+        }
 
         var rules = FoodSafetyScripts.applicableMakerEffects(drink, new Shares(List.of(maid)));
         var rule = rules.stream().filter(effect -> effect.makerId().equals(selector)).findFirst().orElseThrow();

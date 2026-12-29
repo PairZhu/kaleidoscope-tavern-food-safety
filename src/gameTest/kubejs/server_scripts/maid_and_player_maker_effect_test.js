@@ -16,7 +16,6 @@ if (Platform.isLoaded('touhou_little_maid')) {
     0.50, 'minecraft:resistance', 400, 0)
 
   // Replace this example UUID with the UUID of the maid you want to test.
-  const exampleMaid = '4a7c0000-0000-4000-8000-000000000001'
-  FoodSafety.makerEffect(makerPreviewJuices, 'touhou_little_maid:maid/' + exampleMaid,
+  FoodSafety.makerEffect(makerPreviewJuices, 'touhou_little_maid:maid/4a7c0000-0000-4000-8000-000000000001',
     0.50, 'minecraft:haste', 400, 1)
 }
