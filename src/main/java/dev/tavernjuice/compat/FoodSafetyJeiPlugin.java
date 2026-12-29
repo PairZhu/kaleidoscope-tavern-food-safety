@@ -354,11 +354,40 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
 
         private void drawMaker(GuiGraphics graphics, LivingEntity entity) {
             float scale = Math.min(52.0F, Math.min(55.0F / entity.getBbHeight(), 36.0F / entity.getBbWidth()));
-            float yaw = (float) Math.toRadians(145 - entity.yBodyRot);
-            Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI).rotateY(yaw);
-            // JEI translates the pose to the recipe. The inventory shortcut clips in screen coordinates.
-            InventoryScreen.renderEntityInInventory(graphics, MAKER_CENTER, SLOT_Y + 8, scale,
-                    new Vector3f(0, entity.getBbHeight() / 2, 0), rotation, null, entity);
+            Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI)
+                    .rotateX((float) Math.toRadians(-6))
+                    .rotateY((float) Math.toRadians(15));
+
+            float bodyYaw = entity.yBodyRot;
+            float previousBodyYaw = entity.yBodyRotO;
+            float headYaw = entity.yHeadRot;
+            float previousHeadYaw = entity.yHeadRotO;
+            float yaw = entity.getYRot();
+            float previousYaw = entity.yRotO;
+            float pitch = entity.getXRot();
+            float previousPitch = entity.xRotO;
+            try {
+                // Use the vanilla inventory's forward pose, including the angles used for interpolation.
+                entity.yBodyRot = entity.yBodyRotO = 180.0F;
+                entity.yHeadRot = entity.yHeadRotO = 180.0F;
+                entity.setYRot(180.0F);
+                entity.yRotO = 180.0F;
+                entity.setXRot(0.0F);
+                entity.xRotO = 0.0F;
+
+                // JEI translates the pose to the recipe. The inventory shortcut clips in screen coordinates.
+                InventoryScreen.renderEntityInInventory(graphics, MAKER_CENTER, SLOT_Y + 8, scale,
+                        new Vector3f(0, entity.getBbHeight() / 2, 0), rotation, null, entity);
+            } finally {
+                entity.yBodyRot = bodyYaw;
+                entity.yBodyRotO = previousBodyYaw;
+                entity.yHeadRot = headYaw;
+                entity.yHeadRotO = previousHeadYaw;
+                entity.setYRot(yaw);
+                entity.yRotO = previousYaw;
+                entity.setXRot(pitch);
+                entity.xRotO = previousPitch;
+            }
         }
 
         private Optional<LivingEntity> createPreview(EntityType<?> type) {

@@ -2,6 +2,10 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.47
+
+- Barefoot Treading previews face forward with a slight turn and tilt.
+
 ## 0.1.46
 
 - Barefoot Treading uses Wine Fox for maid category previews and the real model for individual maids loaded on the client or stored in the local player's inventory.
