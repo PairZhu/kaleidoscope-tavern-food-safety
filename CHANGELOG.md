@@ -2,6 +2,11 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.37
+
+- Fixed Barefoot Treading recipes not rendering the maker entity when JEI initialized before the client world was available.
+- JEI now uses Minecraft's translated mob effect display names.
+
 ## 0.1.36
 
 - Updated Barefoot Treading JEI recipes to show the Fruit Basin at the upper left and render the maker as a real entity in the center instead of using spawn eggs.
