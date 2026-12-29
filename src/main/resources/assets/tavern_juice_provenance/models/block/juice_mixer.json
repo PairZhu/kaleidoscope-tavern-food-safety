@@ -4,6 +4,8 @@
     "top": "tavern_juice_provenance:block/juice_mixer_top",
     "bottom": "tavern_juice_provenance:block/fluid_machine_bottom",
     "side": "tavern_juice_provenance:block/juice_mixer",
+    "east": "tavern_juice_provenance:block/juice_mixer_east",
+    "west": "tavern_juice_provenance:block/juice_mixer_west",
     "front": "tavern_juice_provenance:block/juice_mixer_front"
   }
 }
