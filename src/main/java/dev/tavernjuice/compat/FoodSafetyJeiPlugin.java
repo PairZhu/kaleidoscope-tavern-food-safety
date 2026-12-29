@@ -2,6 +2,7 @@ package dev.tavernjuice.compat;
 
 import com.github.ysbbbbbb.kaleidoscopetavern.init.ModFluids;
 import com.github.ysbbbbbb.kaleidoscopetavern.init.ModBlocks;
+import com.mojang.logging.LogUtils;
 import dev.tavernjuice.FoodSafetyConfig;
 import dev.tavernjuice.TavernJuice;
 import mezz.jei.api.IModPlugin;
@@ -26,6 +27,11 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.Cod;
+import net.minecraft.world.entity.animal.Pufferfish;
+import net.minecraft.world.entity.animal.Rabbit;
+import net.minecraft.world.entity.animal.Salmon;
+import net.minecraft.world.entity.animal.TropicalFish;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
@@ -34,6 +40,7 @@ import net.neoforged.fml.ModList;
 import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
+import org.slf4j.Logger;
 
 @JeiPlugin
 public final class FoodSafetyJeiPlugin implements IModPlugin {
@@ -42,6 +49,7 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
     private static final RecipeType<MakerEffectExample> MAKER_EFFECT =
             RecipeType.create(TavernJuice.ID, "maker_effect", MakerEffectExample.class);
     private static final String TEXT = "jei." + TavernJuice.ID + ".";
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static IJeiRuntime runtime;
     private static List<MakerEffectExample> shownMakerEffects = List.of();
     private static final Map<EntityType<?>, LivingEntity> DISPLAY_ENTITIES = new HashMap<>();
@@ -106,13 +114,19 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
         LivingEntity cached = DISPLAY_ENTITIES.get(type);
         if (cached != null && cached.level() == minecraft.level) return cached;
         try {
-            Entity entity = type.create(minecraft.level);
+            Entity entity;
+            if (type == EntityType.RABBIT) entity = new Rabbit(EntityType.RABBIT, minecraft.level);
+            else if (type == EntityType.COD) entity = new Cod(EntityType.COD, minecraft.level);
+            else if (type == EntityType.SALMON) entity = new Salmon(EntityType.SALMON, minecraft.level);
+            else if (type == EntityType.TROPICAL_FISH) entity = new TropicalFish(EntityType.TROPICAL_FISH, minecraft.level);
+            else if (type == EntityType.PUFFERFISH) entity = new Pufferfish(EntityType.PUFFERFISH, minecraft.level);
+            else entity = type.create(minecraft.level);
             if (entity instanceof LivingEntity living) {
                 DISPLAY_ENTITIES.put(type, living);
                 return living;
             }
-        } catch (RuntimeException ignored) {
-            // Some optional entity types need additional spawn data and cannot be previewed here.
+        } catch (RuntimeException exception) {
+            LOGGER.warn("Could not create JEI maker preview entity {}", type, exception);
         }
         return null;
     }
@@ -120,8 +134,8 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
     private static void drawMaker(GuiGraphics graphics, EntityType<?> type) {
         LivingEntity entity = makerEntity(type);
         if (entity != null) {
-            InventoryScreen.renderEntityInInventoryFollowsMouse(graphics, 48, 3, 104, 43,
-                    20, 76.0F, 23.0F, 0.0F, entity);
+            InventoryScreen.renderEntityInInventoryFollowsMouse(graphics, 70, 0, 70, 48,
+                    30, 105.0F, 24.0F, 0.0F, entity);
         }
     }
 
@@ -178,12 +192,12 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
             drawMaker(graphics, recipe.makerType());
             arrow.draw(graphics, 116, 17);
             drawWrapped(graphics, Component.translatable(TEXT + "maker_effect_rule", rule.makerId(),
-                    rule.minimumShare() * 100), 28, 43, 90);
+                    rule.minimumShare() * 100), 28, 50, 90);
             Component effectName = BuiltInRegistries.MOB_EFFECT.getOptional(ResourceLocation.parse(rule.effectId()))
                     .map(effect -> effect.getDisplayName())
                     .orElseGet(() -> Component.literal(rule.effectId()));
             drawWrapped(graphics, Component.translatable(TEXT + "maker_effect_result", effectName,
-                    rule.ticks(), rule.amplifier() + 1), 128, 43, 60);
+                    rule.ticks(), rule.amplifier() + 1), 128, 50, 60);
         }
 
         private static void drawWrapped(GuiGraphics graphics, Component text, int x, int y, int width) {

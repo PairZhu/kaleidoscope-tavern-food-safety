@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) · 简体中文 · [主文档](README.zh-CN.md)
 
+## 0.1.39
+
+- 为“赤足踩踏”JEI 配方显式构造原版兔子和鱼类预览实体。
+
 ## 0.1.38
 
 - 调整“赤足踩踏”的实体渲染，采用与 Create Trading Floor 相同的缓存实体和背包实体渲染方式。

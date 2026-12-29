@@ -2,6 +2,10 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.39
+
+- Constructed the vanilla rabbit and fish preview entities explicitly for Barefoot Treading JEI recipes.
+
 ## 0.1.38
 
 - Adjusted Barefoot Treading entity rendering to follow the same cached inventory renderer pattern used by Create Trading Floor.
