@@ -2,6 +2,10 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.44
+
+- Barefoot Treading loads player skins for UUID-based rules through Minecraft's skin service, with a default player skin as a fallback.
+
 ## 0.1.43
 
 - Maker lists and JEI display effect durations as minutes and seconds and omit the level for level I effects.

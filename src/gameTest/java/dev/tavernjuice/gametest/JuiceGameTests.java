@@ -34,6 +34,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
@@ -867,6 +868,26 @@ public final class JuiceGameTests {
                 player, exactThreshold, 0, new ItemStack(Items.BUCKET)));
         test.assertTrue(player.hasEffect(net.minecraft.world.effect.MobEffects.JUMP),
                 "scripted maker effect applies at the exact threshold");
+
+        var uuid = UUID.fromString("50bf8146-9a63-4de6-84c6-4c46b9d020aa");
+        var sample = new ItemStack(ModItems.GRAPE_BUCKET.get());
+        sample.set(JuiceData.component(), Shares.individual(new UUID(0, 99), "Other", "minecraft:player"));
+        bus.post(new net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Finish(
+                player, sample, 0, new ItemStack(Items.BUCKET)));
+        test.assertFalse(player.hasEffect(MobEffects.POISON),
+                "player example only targets the specified UUID");
+        sample.set(JuiceData.component(), new Shares(List.of(
+                new Shares.Maker(uuid, "minecraft:player", "Example", 499_999))));
+        bus.post(new net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Finish(
+                player, sample, 0, new ItemStack(Items.BUCKET)));
+        test.assertFalse(player.hasEffect(MobEffects.POISON), "player example requires at least 50 percent");
+        sample.set(JuiceData.component(), new Shares(List.of(
+                new Shares.Maker(uuid, "minecraft:player", "Example", 500_000))));
+        bus.post(new net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Finish(
+                player, sample, 0, new ItemStack(Items.BUCKET)));
+        var poison = player.getEffect(MobEffects.POISON);
+        test.assertTrue(poison != null && poison.getAmplifier() == 0 && poison.getDuration() == 200,
+                "example player grants Poison for ten seconds at 50 percent");
         test.succeed();
     }
 

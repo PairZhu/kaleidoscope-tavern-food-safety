@@ -1,5 +1,6 @@
 package dev.tavernjuice.compat;
 
+import com.mojang.authlib.GameProfile;
 import com.github.ysbbbbbb.kaleidoscopetavern.init.ModFluids;
 import com.github.ysbbbbbb.kaleidoscopetavern.init.ModBlocks;
 import com.mojang.logging.LogUtils;
@@ -18,16 +19,23 @@ import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
@@ -41,6 +49,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 @JeiPlugin
 public final class FoodSafetyJeiPlugin implements IModPlugin {
@@ -95,21 +105,14 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
             var ids = rule.drinkItemIds().isEmpty()
                     ? List.of("kaleidoscope_tavern:grape_bucket")
                     : rule.drinkItemIds();
-            EntityType<?> makerType = makerType(rule.makerId());
-            return ids.stream().map(id -> new MakerEffectExample(makerType,
+            UUID makerUuid = rule.makerId().contains(":") ? null : UUID.fromString(rule.makerId());
+            EntityType<?> makerType = makerUuid == null
+                    ? BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.parse(rule.makerId())).orElse(EntityType.PLAYER)
+                    : EntityType.PLAYER;
+            return ids.stream().map(id -> new MakerEffectExample(makerType, makerUuid,
                     new ItemStack(ModBlocks.PRESSING_TUB.get()),
-                    new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.parse(id))), rule));
+                    new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(id))), rule));
         }).toList();
-    }
-
-    private static EntityType<?> makerType(String makerId) {
-        try {
-            java.util.UUID.fromString(makerId);
-            return EntityType.PLAYER;
-        } catch (IllegalArgumentException ignored) {
-            ResourceLocation id = ResourceLocation.parse(makerId);
-            return net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(id).orElse(EntityType.PLAYER);
-        }
     }
 
     private static void refreshMakerEffects() {
@@ -133,14 +136,59 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
 
     private record Example(Fluid fluid) {}
 
-    private record MakerEffectExample(EntityType<?> makerType, ItemStack basin, ItemStack drink,
+    private record MakerEffectExample(EntityType<?> makerType, UUID makerUuid, ItemStack basin, ItemStack drink,
                                       FoodSafetyScripts.MakerEffect rule) {}
+
+    private static final class PlayerPreview extends RemotePlayer {
+        private final PlayerAppearance fallback;
+        private final CompletableFuture<PlayerAppearance> appearance;
+
+        private PlayerPreview(ClientLevel level, UUID id) {
+            super(level, new GameProfile(id, "Maker"));
+            Minecraft client = Minecraft.getInstance();
+            var connection = client.getConnection();
+            PlayerInfo knownPlayer = connection == null ? null : connection.getPlayerInfo(id);
+            String knownName = knownPlayer == null ? null : knownPlayer.getProfile().getName();
+            fallback = new PlayerAppearance(knownName == null ? id.toString() : knownName, DefaultPlayerSkin.get(id));
+            boolean offline = knownName != null && id.equals(UUIDUtil.createOfflinePlayerUUID(knownName));
+            // Offline player UUIDs are name-based (version 3). A version 4 UUID still needs a Mojang profile.
+            appearance = !offline && id.version() == 4
+                    ? CompletableFuture.supplyAsync(() -> client.getMinecraftSessionService().fetchProfile(id, true),
+                            Util.nonCriticalIoPool()).thenComposeAsync(result -> {
+                                if (result == null || !id.equals(result.profile().getId())) {
+                                    return CompletableFuture.completedFuture(fallback);
+                                }
+                                GameProfile profile = result.profile();
+                                return client.getSkinManager().getOrLoad(profile).handle((skin, failure) ->
+                                        new PlayerAppearance(profile.getName(), skin != null && skin.secure()
+                                                ? skin : fallback.skin()));
+                            }, client).exceptionally(failure -> fallback)
+                    : CompletableFuture.completedFuture(fallback);
+        }
+
+        @Override
+        public PlayerSkin getSkin() {
+            return appearance.getNow(fallback).skin();
+        }
+
+        @Override
+        public boolean isModelPartShown(PlayerModelPart part) {
+            return true;
+        }
+
+        private Component makerName() {
+            return Component.literal(appearance.getNow(fallback).name());
+        }
+    }
+
+    private record PlayerAppearance(String name, PlayerSkin skin) {}
 
     private static final class MakerEffectCategory implements IRecipeCategory<MakerEffectExample> {
         private final Component title = Component.translatable(TEXT + "maker_effect_title");
         private final IDrawable icon;
         private final IDrawable arrow;
         private final Map<EntityType<?>, Optional<LivingEntity>> previews = new HashMap<>();
+        private final Map<UUID, PlayerPreview> playerPreviews = new HashMap<>();
         private ClientLevel previewLevel;
 
         private MakerEffectCategory(IGuiHelper gui) {
@@ -164,10 +212,11 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
         public void draw(MakerEffectExample recipe, IRecipeSlotsView slots, GuiGraphics graphics,
                          double mouseX, double mouseY) {
             var rule = recipe.rule();
-            drawMaker(graphics, recipe.makerType());
+            LivingEntity maker = preview(recipe);
+            if (maker != null) drawMaker(graphics, maker);
             arrow.draw(graphics, 119, 17);
-            Component makerName = rule.makerId().contains(":") ? recipe.makerType().getDescription()
-                    : Component.literal(rule.makerId());
+            Component makerName = maker instanceof PlayerPreview player ? player.makerName()
+                    : recipe.makerType().getDescription();
             Component condition = rule.minimumShare() == 0
                     ? Component.translatable(TEXT + "maker_effect_present", makerName)
                     : Component.translatable(TEXT + "maker_effect_rule", makerName,
@@ -178,17 +227,22 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
             drawWrapped(graphics, Component.literal(rule.displayDuration()), 106, 57, 80);
         }
 
-        private void drawMaker(GuiGraphics graphics, EntityType<?> type) {
+        private LivingEntity preview(MakerEffectExample recipe) {
             Minecraft client = Minecraft.getInstance();
             if (previewLevel != client.level) {
                 previews.clear();
+                playerPreviews.clear();
                 previewLevel = client.level;
             }
-            if (previewLevel == null) return;
-            LivingEntity entity = type == EntityType.PLAYER ? client.player
-                    : previews.computeIfAbsent(type, this::createPreview).orElse(null);
-            if (entity == null) return;
+            if (previewLevel == null) return null;
+            if (recipe.makerUuid() != null) {
+                return playerPreviews.computeIfAbsent(recipe.makerUuid(), id -> new PlayerPreview(previewLevel, id));
+            }
+            if (recipe.makerType() == EntityType.PLAYER) return client.player;
+            return previews.computeIfAbsent(recipe.makerType(), this::createPreview).orElse(null);
+        }
 
+        private void drawMaker(GuiGraphics graphics, LivingEntity entity) {
             float scale = Math.min(52.0F, Math.min(32.0F / entity.getBbHeight(), 34.0F / entity.getBbWidth()));
             float yaw = (float) Math.toRadians(145 - entity.yBodyRot);
             Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI).rotateY(yaw);
