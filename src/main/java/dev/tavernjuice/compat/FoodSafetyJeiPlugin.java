@@ -1,8 +1,9 @@
 package dev.tavernjuice.compat;
 
 import com.mojang.authlib.GameProfile;
-import com.github.ysbbbbbb.kaleidoscopetavern.init.ModFluids;
 import com.github.ysbbbbbb.kaleidoscopetavern.init.ModBlocks;
+import com.github.ysbbbbbb.kaleidoscopetavern.init.ModFluids;
+import com.github.ysbbbbbb.kaleidoscopetavern.init.ModItems;
 import com.mojang.logging.LogUtils;
 import dev.tavernjuice.FoodSafetyConfig;
 import dev.tavernjuice.TavernJuice;
@@ -37,6 +38,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.fml.ModList;
@@ -45,6 +47,7 @@ import org.joml.Vector3f;
 import org.slf4j.Logger;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -101,18 +104,34 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
     }
 
     private static List<MakerEffectExample> makerEffectExamples() {
-        return FoodSafetyScripts.API.makerEffectsForJei().stream().flatMap(rule -> {
-            var ids = rule.drinkItemIds().isEmpty()
-                    ? List.of("kaleidoscope_tavern:grape_bucket")
-                    : rule.drinkItemIds();
+        List<GrapeJuice> varieties = List.of(
+                new GrapeJuice(ModItems.GRAPE.get(), ModItems.GRAPE_BUCKET.get()),
+                new GrapeJuice(ModItems.ICE_GRAPE.get(), ModItems.ICE_GRAPE_BUCKET.get()),
+                new GrapeJuice(ModItems.GOLD_GRAPE.get(), ModItems.GOLD_GRAPE_BUCKET.get()),
+                new GrapeJuice(ModItems.GREEN_GRAPE.get(), ModItems.GREEN_GRAPE_BUCKET.get()));
+        List<MakerEffectExample> examples = new ArrayList<>();
+        for (var rule : FoodSafetyScripts.API.makerEffectsForJei()) {
             UUID makerUuid = rule.makerId().contains(":") ? null : UUID.fromString(rule.makerId());
             EntityType<?> makerType = makerUuid == null
                     ? BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.parse(rule.makerId())).orElse(EntityType.PLAYER)
                     : EntityType.PLAYER;
-            return ids.stream().map(id -> new MakerEffectExample(makerType, makerUuid,
-                    new ItemStack(ModBlocks.PRESSING_TUB.get()),
-                    new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(id))), rule));
-        }).toList();
+            List<Item> drinks = rule.drinkItemIds().stream()
+                    .map(id -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(id))).toList();
+            List<GrapeJuice> juices = varieties.stream()
+                    .filter(variety -> drinks.isEmpty() || drinks.contains(variety.bucket())).toList();
+            if (!juices.isEmpty()) {
+                examples.add(new MakerEffectExample(makerType, makerUuid,
+                        juices.stream().map(juice -> new ItemStack(juice.grape())).toList(),
+                        juices.stream().map(juice -> new ItemStack(juice.bucket())).toList(), rule));
+            }
+            for (Item drink : drinks) {
+                if (juices.stream().noneMatch(juice -> juice.bucket() == drink)) {
+                    examples.add(new MakerEffectExample(makerType, makerUuid, List.of(),
+                            List.of(new ItemStack(drink)), rule));
+                }
+            }
+        }
+        return List.copyOf(examples);
     }
 
     private static void refreshMakerEffects() {
@@ -136,8 +155,10 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
 
     private record Example(Fluid fluid) {}
 
-    private record MakerEffectExample(EntityType<?> makerType, UUID makerUuid, ItemStack basin, ItemStack drink,
-                                      FoodSafetyScripts.MakerEffect rule) {}
+    private record GrapeJuice(Item grape, Item bucket) {}
+
+    private record MakerEffectExample(EntityType<?> makerType, UUID makerUuid, List<ItemStack> grapes,
+                                      List<ItemStack> drinks, FoodSafetyScripts.MakerEffect rule) {}
 
     private static final class PlayerPreview extends RemotePlayer {
         private final PlayerAppearance fallback;
@@ -184,28 +205,41 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
     private record PlayerAppearance(String name, PlayerSkin skin) {}
 
     private static final class MakerEffectCategory implements IRecipeCategory<MakerEffectExample> {
+        private static final int INPUT_CENTER = 34;
+        private static final int MAKER_CENTER = 94;
+        private static final int OUTPUT_CENTER = 150;
+        private static final int SLOT_Y = 35;
+        private static final int LABEL_Y = 58;
+        private static final float LABEL_SCALE = 0.8F;
         private final Component title = Component.translatable(TEXT + "maker_effect_title");
         private final IDrawable icon;
-        private final IDrawable arrow;
         private final Map<EntityType<?>, Optional<LivingEntity>> previews = new HashMap<>();
         private final Map<UUID, PlayerPreview> playerPreviews = new HashMap<>();
         private ClientLevel previewLevel;
 
         private MakerEffectCategory(IGuiHelper gui) {
             icon = gui.createDrawableItemLike(ModBlocks.PRESSING_TUB.get());
-            arrow = gui.getRecipeArrow();
         }
 
         @Override public RecipeType<MakerEffectExample> getRecipeType() { return MAKER_EFFECT; }
         @Override public Component getTitle() { return title; }
         @Override public IDrawable getIcon() { return icon; }
-        @Override public int getWidth() { return 190; }
-        @Override public int getHeight() { return 68; }
+        @Override public int getWidth() { return 184; }
+        @Override public int getHeight() { return 86; }
 
         @Override
         public void setRecipe(IRecipeLayoutBuilder builder, MakerEffectExample recipe, IFocusGroup focuses) {
-            builder.addInputSlot(5, 5).setStandardSlotBackground().addItemStack(recipe.basin());
-            builder.addOutputSlot(145, 15).setOutputSlotBackground().addItemStack(recipe.drink());
+            boolean hasGrapes = !recipe.grapes().isEmpty();
+            int tubCenter = hasGrapes ? INPUT_CENTER + 13 : INPUT_CENTER;
+            builder.addInputSlot(tubCenter - 8, SLOT_Y).setStandardSlotBackground()
+                    .addItemStack(new ItemStack(ModBlocks.PRESSING_TUB.get()));
+            var output = builder.addOutputSlot(OUTPUT_CENTER - 8, SLOT_Y).setOutputSlotBackground()
+                    .addItemStacks(recipe.drinks());
+            if (hasGrapes) {
+                var grapes = builder.addInputSlot(INPUT_CENTER - 13 - 8, SLOT_Y).setStandardSlotBackground()
+                        .addItemStacks(recipe.grapes());
+                builder.createFocusLink(grapes, output);
+            }
         }
 
         @Override
@@ -214,17 +248,17 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
             var rule = recipe.rule();
             LivingEntity maker = preview(recipe);
             if (maker != null) drawMaker(graphics, maker);
-            arrow.draw(graphics, 119, 17);
             Component makerName = maker instanceof PlayerPreview player ? player.makerName()
                     : recipe.makerType().getDescription();
-            Component condition = rule.minimumShare() == 0
-                    ? Component.translatable(TEXT + "maker_effect_present", makerName)
-                    : Component.translatable(TEXT + "maker_effect_rule", makerName,
-                            BigDecimal.valueOf(rule.minimumShare()).movePointRight(2)
-                                    .stripTrailingZeros().toPlainString());
-            drawWrapped(graphics, condition, 5, 48, 94);
-            drawWrapped(graphics, rule.displayName(), 106, 39, 80);
-            drawWrapped(graphics, Component.literal(rule.displayDuration()), 106, 57, 80);
+            int thresholdY = drawLabel(graphics, makerName, INPUT_CENTER, LABEL_Y, 66);
+            if (rule.minimumShare() > 0) {
+                String percent = BigDecimal.valueOf(rule.minimumShare()).movePointRight(2)
+                        .stripTrailingZeros().toPlainString();
+                drawLabel(graphics, Component.translatable(TEXT + "maker_effect_threshold", percent),
+                        INPUT_CENTER, thresholdY, 66);
+            }
+            int durationY = drawLabel(graphics, rule.displayName(), OUTPUT_CENTER, LABEL_Y, 64);
+            drawLabel(graphics, Component.literal(rule.displayDuration()), OUTPUT_CENTER, durationY, 64);
         }
 
         private LivingEntity preview(MakerEffectExample recipe) {
@@ -243,11 +277,11 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
         }
 
         private void drawMaker(GuiGraphics graphics, LivingEntity entity) {
-            float scale = Math.min(52.0F, Math.min(32.0F / entity.getBbHeight(), 34.0F / entity.getBbWidth()));
+            float scale = Math.min(52.0F, Math.min(55.0F / entity.getBbHeight(), 36.0F / entity.getBbWidth()));
             float yaw = (float) Math.toRadians(145 - entity.yBodyRot);
             Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI).rotateY(yaw);
             // JEI translates the pose to the recipe. The inventory shortcut clips in screen coordinates.
-            InventoryScreen.renderEntityInInventory(graphics, 87, 23, scale,
+            InventoryScreen.renderEntityInInventory(graphics, MAKER_CENTER, SLOT_Y + 8, scale,
                     new Vector3f(0, entity.getBbHeight() / 2, 0), rotation, null, entity);
         }
 
@@ -261,12 +295,20 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
             return Optional.empty();
         }
 
-        private static void drawWrapped(GuiGraphics graphics, Component text, int x, int y, int width) {
+        private static int drawLabel(GuiGraphics graphics, Component text, int center, int y, int width) {
             var font = Minecraft.getInstance().font;
-            var lines = font.split(text, width);
-            for (int index = 0; index < lines.size() && index < 2; index++) {
-                graphics.drawString(font, lines.get(index), x, y + index * 9, 0x333333, false);
+            var lines = font.split(text, (int) (width / LABEL_SCALE));
+            int lineCount = Math.min(lines.size(), 2);
+            var pose = graphics.pose();
+            pose.pushPose();
+            pose.translate(center, y, 0);
+            pose.scale(LABEL_SCALE, LABEL_SCALE, 1);
+            for (int index = 0; index < lineCount; index++) {
+                var line = lines.get(index);
+                graphics.drawString(font, line, -font.width(line) / 2, index * font.lineHeight, 0x333333, false);
             }
+            pose.popPose();
+            return y + (int) Math.ceil(lineCount * font.lineHeight * LABEL_SCALE) + 2;
         }
     }
 

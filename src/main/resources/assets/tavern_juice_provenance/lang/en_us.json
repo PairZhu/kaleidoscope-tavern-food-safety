@@ -18,7 +18,5 @@
   "jei.tavern_juice_provenance.default_batch": "Default mixing unit",
   "jei.tavern_juice_provenance.filter_example": "Example transfer",
   "jei.tavern_juice_provenance.maker_effect_title": "Barefoot Treading",
-  "jei.tavern_juice_provenance.maker_effect_maker": "Maker: %s",
-  "jei.tavern_juice_provenance.maker_effect_rule": "%s share ≥ %s%%",
-  "jei.tavern_juice_provenance.maker_effect_present": "Made in part by %s"
+  "jei.tavern_juice_provenance.maker_effect_threshold": "≥ %s%%"
 }

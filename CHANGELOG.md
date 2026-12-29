@@ -2,6 +2,10 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.45
+
+- Barefoot Treading pairs grapes with their matching juice buckets, aligns the pressing tub and maker preview with the output, and places the maker and effect labels below their slots.
+
 ## 0.1.44
 
 - Barefoot Treading loads player skins for UUID-based rules through Minecraft's skin service, with a default player skin as a fallback.
