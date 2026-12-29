@@ -141,8 +141,9 @@ public final class FoodSafetyScripts {
 
         Drink drink = new Drink(consumer, item);
         for (MakerEffect rule : API.makerEffects) {
-            if ((rule.drinkItemIds().isEmpty() || rule.drinkItemIds().contains(drink.getItemId()))
-                    && drink.makerShare(rule.makerId()) > rule.minimumShare()) {
+            if (!rule.drinkItemIds().isEmpty() && !rule.drinkItemIds().contains(drink.getItemId())) continue;
+            double share = drink.makerShare(rule.makerId());
+            if (share > 0 && share >= rule.minimumShare()) {
                 drink.effect(rule.effectId(), rule.ticks(), rule.amplifier());
             }
         }

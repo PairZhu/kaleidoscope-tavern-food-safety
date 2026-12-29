@@ -168,10 +168,12 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
             arrow.draw(graphics, 119, 17);
             Component makerName = rule.makerId().contains(":") ? recipe.makerType().getDescription()
                     : Component.literal(rule.makerId());
-            String threshold = BigDecimal.valueOf(rule.minimumShare()).movePointRight(2)
-                    .stripTrailingZeros().toPlainString();
-            drawWrapped(graphics, Component.translatable(TEXT + "maker_effect_rule", makerName, threshold),
-                    5, 48, 94);
+            Component condition = rule.minimumShare() == 0
+                    ? Component.translatable(TEXT + "maker_effect_present", makerName)
+                    : Component.translatable(TEXT + "maker_effect_rule", makerName,
+                            BigDecimal.valueOf(rule.minimumShare()).movePointRight(2)
+                                    .stripTrailingZeros().toPlainString());
+            drawWrapped(graphics, condition, 5, 48, 94);
             Component effectName = BuiltInRegistries.MOB_EFFECT.getOptional(ResourceLocation.parse(rule.effectId()))
                     .map(effect -> effect.getDisplayName())
                     .orElseGet(() -> Component.literal(rule.effectId()));

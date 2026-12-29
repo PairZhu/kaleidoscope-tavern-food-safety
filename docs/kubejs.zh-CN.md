@@ -50,12 +50,12 @@ FoodSafety.onMix(batch => {
 
 ## 饮用效果
 
-使用 `FoodSafety.makerEffect(drinkItemIds, makerId, minimumShare, effectId, ticks, amplifier)` 明确指定饮品列表、制作者、阈值和效果。空饮品列表表示对所有受支持的森罗酒馆饮品生效。`makerId` 可以是实体种类 ID，也可以是 UUID。`minecraft:player` 匹配所有玩家，包括记录为个人 UUID 的玩家；`touhou_little_maid:maid` 匹配所有女仆。也可以用 UUID 指定某一位玩家或女仆。其它实体种类 ID 匹配按该物种记录的制作者。`minimumShare` 是比例值，`0.25` 表示 25%。只有该制作者类别或个人的占比严格大于阈值时才会施加效果。规则可在 `server_scripts` 注册，重载脚本会替换之前注册的规则，并把当前规则同步给已连接客户端，由 JEI 刷新对应示例。
+使用 `FoodSafety.makerEffect(drinkItemIds, makerId, minimumShare, effectId, ticks, amplifier)` 明确指定饮品列表、制作者、阈值和效果。空饮品列表表示对所有受支持的森罗酒馆饮品生效。`makerId` 可以是实体种类 ID，也可以是 UUID。`minecraft:player` 匹配所有玩家，包括记录为个人 UUID 的玩家；`touhou_little_maid:maid` 匹配所有女仆。也可以用 UUID 指定某一位玩家或女仆。其它实体种类 ID 匹配按该物种记录的制作者。`minimumShare` 是比例值，`0.25` 表示 25%。指定制作者或类别参与制作且占比达到阈值时，饮用后会获得效果。阈值设为 `0` 时，只要有份额就会触发。规则可在 `server_scripts` 注册，重载脚本会替换之前注册的规则，并把当前规则同步给已连接客户端，由 JEI 刷新对应示例。
 
 `FoodSafety.onDrink(callback)` 更灵活。回调可以检查饮品数据，并在 JavaScript 中自定义效果和参数，但 JEI 无法推断并列出这些自定义行为。`FoodSafety.makerEffect(...)` 更方便，直接声明饮品列表、制作者类别或 UUID、占比阈值和固定效果，JEI 可以自动展示这些规则。需要自定义逻辑并展示标准规则时，可以同时使用两者。
 
 ```js
-// 葡萄汁中的兔子贡献超过 25% 时，给予 30 秒跳跃提升 II。
+// 葡萄汁中的兔子贡献达到 25% 时，给予 30 秒跳跃提升 II。
 FoodSafety.makerEffect(['kaleidoscope_tavern:grape_bucket'], 'minecraft:rabbit',
   0.25, 'minecraft:jump_boost', 600, 1)
 

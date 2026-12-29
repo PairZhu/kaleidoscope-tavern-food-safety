@@ -2,6 +2,11 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.41
+
+- Declarative maker effects now apply at the exact share threshold. A zero threshold matches any positive contribution by the specified maker.
+- Barefoot Treading shows the localized entity name and threshold condition.
+
 ## 0.1.40
 
 - Fixed Barefoot Treading previews being clipped by the inventory renderer in JEI. Preview models scale to fit the card, and effect details have their own line.

@@ -820,8 +820,8 @@ public final class JuiceGameTests {
         player.removeEffect(net.minecraft.world.effect.MobEffects.JUMP);
         bus.post(new net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Finish(
                 player, exactThreshold, 0, new ItemStack(Items.BUCKET)));
-        test.assertFalse(player.hasEffect(net.minecraft.world.effect.MobEffects.JUMP),
-                "declarative maker effect uses a strict greater-than threshold");
+        test.assertTrue(player.hasEffect(net.minecraft.world.effect.MobEffects.JUMP),
+                "scripted maker effect applies at the exact threshold");
         test.succeed();
     }
 
@@ -832,23 +832,25 @@ public final class JuiceGameTests {
         FoodSafetyScripts.API.makerEffect(List.of(itemId.toString()), "minecraft:villager", 0.25,
                 "minecraft:jump_boost", 600, 1);
 
-        var exactThreshold = new ItemStack(BuiltInRegistries.ITEM.get(itemId));
-        exactThreshold.set(JuiceData.component(), new Shares(List.of(
-                new Shares.Maker(null, "minecraft:villager", null, 250_000),
-                new Shares.Maker(null, "minecraft:rabbit", null, 750_000))));
+        FoodSafetyScripts.API.makerEffect(List.of(itemId.toString()), "minecraft:cod", 0,
+                "minecraft:night_vision", 600, 0);
+        var drink = new ItemStack(BuiltInRegistries.ITEM.get(itemId));
+        for (int share : new int[]{249_999, 250_000, 250_001}) {
+            drink.set(JuiceData.component(), new Shares(List.of(
+                    new Shares.Maker(null, "minecraft:villager", null, share))));
+            player.removeEffect(net.minecraft.world.effect.MobEffects.JUMP);
+            NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Finish(
+                    player, drink, 0, new ItemStack(Items.BUCKET)));
+            test.assertValueEqual(player.hasEffect(net.minecraft.world.effect.MobEffects.JUMP), share >= 250_000,
+                    "maker effect at " + share + " millionths");
+            test.assertFalse(player.hasEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION),
+                    "zero threshold still requires the specified maker");
+        }
+        drink.set(JuiceData.component(), new Shares(List.of(new Shares.Maker(null, "minecraft:cod", null, 1))));
         NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Finish(
-                player, exactThreshold, 0, new ItemStack(Items.BUCKET)));
-        test.assertFalse(player.hasEffect(net.minecraft.world.effect.MobEffects.JUMP),
-                "declarative maker effect does not apply at its exact threshold");
-
-        var aboveThreshold = new ItemStack(BuiltInRegistries.ITEM.get(itemId));
-        aboveThreshold.set(JuiceData.component(), new Shares(List.of(
-                new Shares.Maker(null, "minecraft:villager", null, 260_000),
-                new Shares.Maker(null, "minecraft:rabbit", null, 740_000))));
-        NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Finish(
-                player, aboveThreshold, 0, new ItemStack(Items.BUCKET)));
-        test.assertTrue(player.hasEffect(net.minecraft.world.effect.MobEffects.JUMP),
-                "declarative maker effect applies above its threshold");
+                player, drink, 0, new ItemStack(Items.BUCKET)));
+        test.assertTrue(player.hasEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION),
+                "zero threshold accepts a positive share");
         test.succeed();
     }
 

@@ -50,12 +50,12 @@ FoodSafety.onMix(batch => {
 
 ## Effects after drinking
 
-Use `FoodSafety.makerEffect(drinkItemIds, makerId, minimumShare, effectId, ticks, amplifier)` to define a drink list, maker, threshold, and effect. An empty drink list applies to every supported Tavern drink. `makerId` accepts an entity type ID or a UUID. Use `minecraft:player` for every player, including players whose maker records contain individual UUIDs. Use `touhou_little_maid:maid` for every maid, or a UUID for one specific player or maid. Other entity type IDs match makers recorded under that species. `minimumShare` is a ratio, so `0.25` means 25%. The effect applies only when that maker category or individual maker's share is strictly greater than the threshold. Rules are registered from `server_scripts`. Reloading those scripts replaces the previous rules and syncs the current list to connected clients, where JEI refreshes its examples.
+Use `FoodSafety.makerEffect(drinkItemIds, makerId, minimumShare, effectId, ticks, amplifier)` to define a drink list, maker, threshold, and effect. An empty drink list applies to every supported Tavern drink. `makerId` accepts an entity type ID or a UUID. Use `minecraft:player` for every player, including players whose maker records contain individual UUIDs. Use `touhou_little_maid:maid` for every maid, or a UUID for one specific player or maid. Other entity type IDs match makers recorded under that species. `minimumShare` is a ratio, so `0.25` means 25%. The specified maker or category must contribute to the drink and meet or exceed the threshold. A threshold of `0` accepts any positive contribution. Rules are registered from `server_scripts`. Reloading those scripts replaces the previous rules and syncs the current list to connected clients, where JEI refreshes its examples.
 
 `FoodSafety.onDrink(callback)` is the flexible interface. A callback can inspect any drink data and calculate different effects or parameters in JavaScript, but JEI cannot infer and list those custom behaviors. `FoodSafety.makerEffect(...)` is the convenient declarative interface. It directly maps a drink list, maker category or UUID, and share threshold to a fixed effect, and JEI can automatically show those rules. Use both when a script needs custom logic plus browsable standard rules.
 
 ```js
-// More than 25% rabbit contribution in grape juice grants Jump Boost II for 30 seconds.
+// At least 25% rabbit contribution in grape juice grants Jump Boost II for 30 seconds.
 FoodSafety.makerEffect(['kaleidoscope_tavern:grape_bucket'], 'minecraft:rabbit',
   0.25, 'minecraft:jump_boost', 600, 1)
 
