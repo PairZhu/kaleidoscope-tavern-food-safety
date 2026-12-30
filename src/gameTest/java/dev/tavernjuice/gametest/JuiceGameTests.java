@@ -870,6 +870,12 @@ public final class JuiceGameTests {
                 "scripted maker effect applies at the exact threshold");
 
         var uuid = UUID.fromString("50bf8146-9a63-4de6-84c6-4c46b9d020aa");
+        var playerRule = FoodSafetyScripts.API.makerEffects().stream()
+                .filter(rule -> rule.makerId().equals("minecraft:player/" + uuid)).findFirst().orElseThrow();
+        test.assertTrue(playerRule.isSpecificPlayerRule() && uuid.equals(playerRule.makerUuid()),
+                "JEI can resolve the typed player selector");
+        test.assertFalse(playerRule.matchesMaker(new Shares.Maker(uuid, JuiceData.MAID_TYPE, "Maid", 500_000)),
+                "the typed player selector rejects a maid with the same UUID");
         var sample = new ItemStack(ModItems.GRAPE_BUCKET.get());
         sample.set(JuiceData.component(), Shares.individual(new UUID(0, 99), "Other", "minecraft:player"));
         bus.post(new net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Finish(

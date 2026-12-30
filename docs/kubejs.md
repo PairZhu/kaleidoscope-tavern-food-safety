@@ -52,7 +52,7 @@ FoodSafety.onMix(batch => {
 
 ### Manage the active maker effects
 
-Use these methods in `server_scripts` to inspect or change the active list, including rules loaded from the [initial maker effects configuration](../README.md#initial-maker-effects). Changes apply to future drinks immediately and reach online players' JEI at the end of the server tick. Changes live in memory. Reloading server scripts restores the list from disk before the scripts run again.
+Use these methods in `server_scripts` to inspect or change the active list, including rules loaded from the [maker effects configuration](../README.md#maker-effects). Changes apply to future drinks immediately and reach online players' JEI at the end of the server tick. Changes live in memory. Reloading server scripts restores the list from disk before the scripts run again.
 
 | Method | Result |
 | --- | --- |
@@ -80,7 +80,9 @@ ItemEvents.rightClicked('minecraft:amethyst_shard', event => {
 })
 ```
 
-For a specific maid, `touhou_little_maid:maid/<UUID>` identifies her as a maid in JEI. JEI uses her own model when she is loaded on the client or stored in the local player's inventory. The maid category and unavailable individual maids use the Wine Fox model. Older UUID records without an entity type remain addressable by UUID.
+Use `minecraft:player/<UUID>` for a specific player and `touhou_little_maid:maid/<UUID>` for a specific maid. The same selectors work in `drink.makerShare(makerId)`. For a player, use the UUID the server records, including the offline-mode UUID where applicable. A bare UUID still matches older records without a type.
+
+JEI uses the player preview for a typed player selector. It uses a specific maid's model when she is loaded on the client or stored in the local player's inventory. The maid category and unavailable individual maids use the Wine Fox model.
 
 The declarative rules are straightforward to inspect and automatically appear in JEI. `FoodSafety.onDrink(callback)` lets JavaScript choose effects and parameters from the drink data. JEI previews the declarative rules, while callbacks run when consumed.
 
@@ -94,6 +96,7 @@ Crafted maker lists record the matching declarative effects at the time of craft
 | --- | --- |
 | `getItem()`, `getItemId()` | A copy of the consumed item and its registry ID. |
 | `parts(entityId)`, `getEntityParts()` | The contribution in mB of one entity type, or a map of contributions grouped by known entity types. Individual players and maids are grouped by their recorded entity type in these queries. |
+| `makerShare(makerId)` | The maker's contribution as a ratio, using the same selectors as maker effects. |
 | `getMakers()` | Complete list of maker entries, with `id()`, `entityType()`, `name()`, and `parts()`. UUID and name are present for individual makers. The entry's `parts()` is the stored ratio in millionths, where 1,000,000 is 100%. |
 | `getTotalParts()`, `getUnsignedParts()` | Serving volume in mB, and the volume left unsigned (at least zero). |
 | `effect(id, ticks, amplifier)` | Applies a status effect to the drinker. Duration is in ticks, with 20 ticks per second. Amplifier 0 means level I. |

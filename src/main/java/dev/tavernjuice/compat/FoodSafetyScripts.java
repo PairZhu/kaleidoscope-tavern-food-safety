@@ -31,6 +31,8 @@ import java.util.function.Consumer;
 
 public final class FoodSafetyScripts {
     public static final FoodSafetyScripts API = new FoodSafetyScripts();
+    private static final String PLAYER_TYPE = "minecraft:player";
+    private static final String PLAYER_SELECTOR_PREFIX = PLAYER_TYPE + "/";
     private static final String MAID_SELECTOR_PREFIX = JuiceData.MAID_TYPE + "/";
 
     private final List<Recipe> recipes = new CopyOnWriteArrayList<>();
@@ -203,8 +205,9 @@ public final class FoodSafetyScripts {
     }
 
     private static String normalizeMakerId(String makerId) {
-        if (makerId.startsWith(MAID_SELECTOR_PREFIX)) {
-            return MAID_SELECTOR_PREFIX + UUID.fromString(makerId.substring(MAID_SELECTOR_PREFIX.length()));
+        if (makerId.startsWith(PLAYER_SELECTOR_PREFIX) || makerId.startsWith(MAID_SELECTOR_PREFIX)) {
+            int uuidStart = makerId.indexOf('/') + 1;
+            return makerId.substring(0, uuidStart) + UUID.fromString(makerId.substring(uuidStart));
         }
         if (!makerId.contains(":")) {
             try {
@@ -294,8 +297,9 @@ public final class FoodSafetyScripts {
     private static boolean matchesMaker(String makerId, Shares.Maker maker) {
         if (makerId.equals(maker.entityType())) return true;
         if (maker.id() == null) return false;
-        return makerId.equals(maker.id().toString()) || (JuiceData.MAID_TYPE.equals(maker.entityType())
-                && makerId.equals(MAID_SELECTOR_PREFIX + maker.id()));
+        return makerId.equals(maker.id().toString())
+                || (PLAYER_TYPE.equals(maker.entityType()) && makerId.equals(PLAYER_SELECTOR_PREFIX + maker.id()))
+                || (JuiceData.MAID_TYPE.equals(maker.entityType()) && makerId.equals(MAID_SELECTOR_PREFIX + maker.id()));
     }
 
     private static double makerShare(List<Shares.Maker> makers, String makerId) {
@@ -313,9 +317,13 @@ public final class FoodSafetyScripts {
             return makerId.equals(JuiceData.MAID_TYPE) || makerId.startsWith(MAID_SELECTOR_PREFIX);
         }
 
+        public boolean isSpecificPlayerRule() {
+            return makerId.startsWith(PLAYER_SELECTOR_PREFIX);
+        }
+
         public UUID makerUuid() {
-            if (makerId.startsWith(MAID_SELECTOR_PREFIX)) {
-                return UUID.fromString(makerId.substring(MAID_SELECTOR_PREFIX.length()));
+            if (isSpecificPlayerRule() || makerId.startsWith(MAID_SELECTOR_PREFIX)) {
+                return UUID.fromString(makerId.substring(makerId.indexOf('/') + 1));
             }
             return makerId.contains(":") ? null : UUID.fromString(makerId);
         }
@@ -425,11 +433,10 @@ public final class FoodSafetyScripts {
         public double makerShare(String makerId) {
             if (getTotalParts() == 0) return 0;
             try {
-                makerId = UUID.fromString(makerId).toString();
+                return FoodSafetyScripts.makerShare(getMakers(), normalizeMakerId(makerId));
             } catch (IllegalArgumentException ignored) {
-                // Entity type IDs use their registry ID as stored.
+                return 0;
             }
-            return FoodSafetyScripts.makerShare(getMakers(), makerId);
         }
 
         private double contributionMb(int ratio) {

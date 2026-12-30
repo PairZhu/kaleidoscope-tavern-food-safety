@@ -52,7 +52,7 @@ FoodSafety.onMix(batch => {
 
 ### 管理当前生效的制作者效果
 
-这些接口可以在 `server_scripts` 中查询和修改当前规则，包括从[初始制作者效果配置](../README.zh-CN.md#初始制作者效果)加载的规则。修改立即影响后续饮用效果，并在服务端刻结束时同步到在线玩家的 JEI。修改仅存于内存。重载服务端脚本时，先从配置文件恢复初始列表，再执行脚本。
+这些接口可以在 `server_scripts` 中查询和修改当前规则，包括从[制作者效果配置](../README.zh-CN.md#制作者效果)加载的规则。修改立即影响后续饮用效果，并在服务端刻结束时同步到在线玩家的 JEI。修改仅存于内存。重载服务端脚本时，先从配置文件恢复规则，再执行脚本。
 
 | 方法 | 返回值与行为 |
 | --- | --- |
@@ -80,7 +80,9 @@ ItemEvents.rightClicked('minecraft:amethyst_shard', event => {
 })
 ```
 
-指定女仆时可用 `touhou_little_maid:maid/<UUID>` 告知 JEI 这是女仆。女仆在客户端已加载或收纳于本地玩家物品栏时，JEI 使用她自己的模型。女仆类别和无法获取模型的指定女仆使用酒狐。没有实体种类数据的旧 UUID 记录仍可按 UUID 指定。
+用 `minecraft:player/<UUID>` 指定某位玩家，用 `touhou_little_maid:maid/<UUID>` 指定某位女仆。`drink.makerShare(makerId)` 使用相同的写法。玩家 UUID 以服务器记录为准，离线服务器应填写离线 UUID。没有实体种类数据的旧记录仍可用裸 UUID 匹配。
+
+JEI 会为带类型的玩家选择器显示玩家预览。女仆在客户端已加载或收纳于本地玩家物品栏时，JEI 使用她自己的模型。女仆类别和无法获取模型的指定女仆使用酒狐。
 
 声明式规则便于查询，也会自动显示在 JEI。`FoodSafety.onDrink(callback)` 允许用 JavaScript 根据饮品数据自定义效果和参数。JEI 展示声明式规则，回调在实际饮用时执行。
 
@@ -94,6 +96,7 @@ ItemEvents.rightClicked('minecraft:amethyst_shard', event => {
 | --- | --- |
 | `getItem()`、`getItemId()` | 返回饮用前的物品副本及其注册 ID。 |
 | `parts(entityId)`、`getEntityParts()` | 查询指定实体类型贡献了多少 mB，或返回按已知实体类型汇总的贡献量。此前按 UUID 分别记录的玩家和女仆在此按各自的实体类型汇总。 |
+| `makerShare(makerId)` | 返回制作者的占比，使用与制作者效果相同的选择器。 |
 | `getMakers()` | 返回完整名单。每个条目提供 `id()`、`entityType()`、`name()`、`parts()`。按个人记录的条目保存 UUID 和名字。条目的 `parts()` 返回存储的百万分比，1,000,000 代表 100%。 |
 | `getTotalParts()`、`getUnsignedParts()` | 返回单份饮品的 mB 数及未署名量，后者最低为零。 |
 | `effect(id, ticks, amplifier)` | 给饮用者施加状态效果。时长单位是刻，20 刻为 1 秒。强度参数 0 代表 I 级。 |

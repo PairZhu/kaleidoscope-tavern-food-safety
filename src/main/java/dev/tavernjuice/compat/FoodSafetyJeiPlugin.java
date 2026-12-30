@@ -326,8 +326,10 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
             if (previewLevel == null) return null;
             UUID id = recipe.makerUuid();
             if (id != null) {
-                LivingEntity maid = findMaid(id, client.player == null ? null : client.player.getInventory());
-                if (maid != null) return maid;
+                if (!recipe.rule().isSpecificPlayerRule()) {
+                    LivingEntity maid = findMaid(id, client.player == null ? null : client.player.getInventory());
+                    if (maid != null) return maid;
+                }
                 if (!recipe.rule().isMaidRule()) {
                     return playerPreviews.computeIfAbsent(id, uuid -> new PlayerPreview(previewLevel, uuid));
                 }

@@ -8,7 +8,7 @@ English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
 ## 0.1.54
 
-- Load initial maker effects from a standalone JSON config. KubeJS can add, remove, update, and query active rules without saving to disk.
+- Load maker effects from a standalone JSON config. KubeJS can add, remove, update, and query active rules without saving to disk.
 
 ## 0.1.53
 

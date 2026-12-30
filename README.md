@@ -65,7 +65,7 @@ Edit `config/kaleidoscope-tavern-food-safety/common.toml` on the server or in yo
 
 Existing maker lists remain readable after lowering the limit. The next blend uses the new limit.
 
-### Initial maker effects
+### Maker effects
 
 Edit `config/kaleidoscope-tavern-food-safety/maker-effects.json` on the server or in your single-player instance. The first world load creates an empty file (`{}`) if needed. Open a world or run `/reload` to load the file. KubeJS is optional for configured effects.
 
@@ -87,15 +87,17 @@ Each key is a unique namespaced rule ID. This example grants Jump Boost II for 3
 | Field | Value |
 | --- | --- |
 | `drinks` | Tavern drink item IDs. An empty array matches all supported drinks. |
-| `maker` | An entity type, a player or maid UUID, or `touhou_little_maid:maid/<UUID>` for a specific maid. `minecraft:player` and `touhou_little_maid:maid` match all players and all maids respectively. |
+| `maker` | An entity type ID, `minecraft:player/<UUID>` for a specific player, or `touhou_little_maid:maid/<UUID>` for a specific maid. Without a UUID suffix, those two type IDs match all players and all maids respectively. An existing bare UUID still matches that UUID regardless of type. |
 | `minimumShare` | Inclusive ratio, where `0.25` is 25%. Use `0` for any positive contribution. Concentrated cocktails can exceed `1.0`. |
 | `effect` | Registered status effect ID. |
 | `ticks` | Positive integer duration. There are 20 ticks per second. |
 | `amplifier` | Integer from 0 to 255. `0` is level I. |
 
-Invalid entries are skipped with a warning in the server log. If the file cannot be read or parsed as a JSON object, the server starts with an empty initial list and logs the error.
+Use the player's UUID as recorded by the server, including the offline-mode UUID on offline servers. A typed selector requires a recorded entity type. Use a bare UUID for older maker records that contain only a UUID.
 
-The server loads the initial list before running `server_scripts`. Scripts can change the active list in memory, and the server syncs it to JEI's Barefoot Treading category. Reloading server scripts restores the initial list from disk before running the scripts again. See the [KubeJS API guide](docs/kubejs.md) for runtime rule edits, machine recipes, and drink callbacks.
+Invalid entries are skipped with a warning in the server log. If the file cannot be read or parsed as a JSON object, the server uses an empty list and logs the error.
+
+The server loads the configured list before running `server_scripts`. Scripts can change the active list in memory, and the server syncs it to JEI's Barefoot Treading category. Reloading server scripts restores the configured list from disk before running the scripts again. See the [KubeJS API guide](docs/kubejs.md) for runtime rule edits, machine recipes, and drink callbacks.
 
 ## Building from source
 
