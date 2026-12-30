@@ -2,6 +2,10 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.55
+
+- Keep both config files in `config/kaleidoscope-tavern-food-safety/` and migrate existing files on startup.
+
 ## 0.1.54
 
 - Load initial maker effects from a standalone JSON config. KubeJS can add, remove, update, and query active rules without saving to disk.

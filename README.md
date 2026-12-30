@@ -53,7 +53,9 @@ Maker ratios are stored in millionths, with 1,000,000 representing 100%. Bottlin
 
 ## Configuration and scripting
 
-Edit `config/kaleidoscope-tavern-food-safety-common.toml` on the server or in your single-player instance, then restart.
+The mod keeps both configuration files in `config/kaleidoscope-tavern-food-safety/`. On startup it moves each older configuration from the root of `config/` if its new path is empty. If both paths exist, the mod uses the file in the new directory and leaves the older copy in place.
+
+Edit `config/kaleidoscope-tavern-food-safety/common.toml` on the server or in your single-player instance, then restart.
 
 | Setting | Default | Allowed values |
 | --- | --- | --- |
@@ -65,7 +67,7 @@ Existing maker lists remain readable after lowering the limit. The next blend us
 
 ### Initial maker effects
 
-Edit `config/kaleidoscope-tavern-food-safety-maker-effects.json` on the server or in your single-player instance. The first world load creates an empty file (`{}`) if needed. Open a world or run `/reload` to load the file. KubeJS is optional for configured effects.
+Edit `config/kaleidoscope-tavern-food-safety/maker-effects.json` on the server or in your single-player instance. The first world load creates an empty file (`{}`) if needed. Open a world or run `/reload` to load the file. KubeJS is optional for configured effects.
 
 ```json
 {

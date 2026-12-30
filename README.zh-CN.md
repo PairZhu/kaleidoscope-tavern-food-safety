@@ -53,7 +53,9 @@
 
 ## 配置和脚本
 
-在服务端或单人游戏实例中编辑 `config/kaleidoscope-tavern-food-safety-common.toml`，然后重启。
+两个配置文件统一放在 `config/kaleidoscope-tavern-food-safety/` 下。启动时，如果某个文件只存在于 `config/` 根目录，模组会把它移到新目录。两处都有时，以新目录中的文件为准，旧副本保留在原处。
+
+在服务端或单人游戏实例中编辑 `config/kaleidoscope-tavern-food-safety/common.toml`，然后重启。
 
 | 配置项 | 默认值 | 可选值 |
 | --- | --- | --- |
@@ -65,7 +67,7 @@
 
 ### 初始制作者效果
 
-在服务端或单人游戏实例中编辑 `config/kaleidoscope-tavern-food-safety-maker-effects.json`。首次加载世界时会生成空配置 `{}`。进入世界或运行 `/reload` 后读取该文件。安装 KubeJS 是可选的，配置中的饮用效果可以独立生效。
+在服务端或单人游戏实例中编辑 `config/kaleidoscope-tavern-food-safety/maker-effects.json`。首次加载世界时会生成空配置 `{}`。进入世界或运行 `/reload` 后读取该文件。安装 KubeJS 是可选的，配置中的饮用效果可以独立生效。
 
 ```json
 {

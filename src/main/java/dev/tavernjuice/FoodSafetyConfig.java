@@ -1,9 +1,20 @@
 package dev.tavernjuice;
 
+import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+
 public final class FoodSafetyConfig {
-    public static final String FILE_NAME = "kaleidoscope-tavern-food-safety-common.toml";
+    private static final String DIRECTORY = "kaleidoscope-tavern-food-safety";
+    private static final String COMMON_FILE = "common.toml";
+    public static final String MAKER_EFFECTS_FILE = "maker-effects.json";
+    public static final String FILE_NAME = DIRECTORY + "/" + COMMON_FILE;
     public static final int DEFAULT_MIX_UNIT = 250;
     public static final int DEFAULT_MAX_MAKERS = 16;
 
@@ -28,4 +39,31 @@ public final class FoodSafetyConfig {
     }
 
     private FoodSafetyConfig() {}
+
+    public static Path directory() {
+        return FMLPaths.CONFIGDIR.get().resolve(DIRECTORY);
+    }
+
+    static void prepareDirectory() {
+        Path directory = directory();
+        try {
+            Files.createDirectories(directory);
+            migrate(directory, COMMON_FILE);
+            migrate(directory, MAKER_EFFECTS_FILE);
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Could not prepare Food Safety config directory " + directory, exception);
+        }
+    }
+
+    private static void migrate(Path directory, String fileName) throws IOException {
+        Path legacy = directory.resolveSibling(DIRECTORY + "-" + fileName);
+        Path target = directory.resolve(fileName);
+        if (!Files.isRegularFile(legacy) || Files.exists(target)) return;
+
+        try {
+            Files.move(legacy, target);
+        } catch (FileAlreadyExistsException | NoSuchFileException exception) {
+            if (!Files.exists(target)) throw exception;
+        }
+    }
 }

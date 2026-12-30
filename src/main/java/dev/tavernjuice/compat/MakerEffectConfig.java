@@ -3,11 +3,11 @@ package dev.tavernjuice.compat;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
+import dev.tavernjuice.FoodSafetyConfig;
 import dev.tavernjuice.compat.FoodSafetyScripts.MakerEffect;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.util.GsonHelper;
 import net.neoforged.fml.ModList;
-import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import org.slf4j.Logger;
 
@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 public final class MakerEffectConfig {
-    private static final String FILE_NAME = "kaleidoscope-tavern-food-safety-maker-effects.json";
+    private static final String FILE_NAME = FoodSafetyConfig.MAKER_EFFECTS_FILE;
     private static final Logger LOGGER = LogUtils.getLogger();
 
     private MakerEffectConfig() {}
@@ -34,9 +34,10 @@ public final class MakerEffectConfig {
     }
 
     static Map<String, MakerEffect> load() {
-        Path path = FMLPaths.CONFIGDIR.get().resolve(FILE_NAME);
+        Path path = FoodSafetyConfig.directory().resolve(FILE_NAME);
         try {
             if (Files.notExists(path)) {
+                Files.createDirectories(path.getParent());
                 try {
                     Files.writeString(path, "{}\n", StandardOpenOption.CREATE_NEW);
                 } catch (FileAlreadyExistsException ignored) {

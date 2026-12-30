@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) · 简体中文 · [主文档](README.zh-CN.md)
 
+## 0.1.55
+
+- 两个配置文件统一放到 `config/kaleidoscope-tavern-food-safety/`，启动时自动迁移旧配置。
+
 ## 0.1.54
 
 - 从独立 JSON 配置加载初始制作者效果。KubeJS 可增删改查生效中的规则，修改只存于内存。

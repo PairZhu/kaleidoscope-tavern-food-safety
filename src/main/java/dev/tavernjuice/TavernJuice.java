@@ -89,6 +89,7 @@ public final class TavernJuice {
                     .build());
 
     public TavernJuice(IEventBus modBus, ModContainer container) {
+        FoodSafetyConfig.prepareDirectory();
         container.registerConfig(ModConfig.Type.COMMON, FoodSafetyConfig.SPEC, FoodSafetyConfig.FILE_NAME);
         ITEMS.registerSimpleBlockItem("juice_mixer", MIXER);
         ITEMS.registerSimpleBlockItem("juice_filter", FILTER);
