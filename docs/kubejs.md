@@ -2,7 +2,7 @@
 
 English · [简体中文](kubejs.zh-CN.md) · [README](../README.md)
 
-Install KubeJS on the server that runs the game logic. The integration was developed against KubeJS 2101.7.2-build.368 and Rhino 2101.2.7-build.85. Put your rules in `kubejs/server_scripts/food_safety.js` and call `FoodSafety` at the top level. Reloading server scripts clears and re-registers the rules.
+Install KubeJS on the server that runs the game logic. The integration was developed against KubeJS 2101.7.2-build.368 and Rhino 2101.2.7-build.85. Use `FoodSafety` in `kubejs/server_scripts` to configure machines, register drink callbacks, or edit the active maker effect list.
 
 ## Machine recipes
 
@@ -50,42 +50,41 @@ FoodSafety.onMix(batch => {
 
 ## Effects after drinking
 
-Use `FoodSafety.makerEffect(drinkItemIds, makerId, minimumShare, effectId, ticks, amplifier)` to define a drink list, maker, threshold, and effect. An empty drink list applies to every supported Tavern drink. `makerId` accepts an entity type ID or a UUID. Use `minecraft:player` for every player, including players whose maker records contain individual UUIDs. Use `touhou_little_maid:maid` for every maid, or a UUID for one specific player or maid. For a specific maid, use `touhou_little_maid:maid/<UUID>` to identify her as a maid in JEI even when she is out of view. JEI uses the maid's own model when she is loaded on the client or stored in the local player's inventory. The category and unavailable individual maids use the Wine Fox model. Other entity type IDs match makers recorded under that species. `minimumShare` is a ratio, so `0.25` means 25%. The specified maker or category must contribute to the drink and meet or exceed the threshold. A threshold of `0` accepts any positive contribution. Rules are registered from `server_scripts`. Reloading those scripts replaces the previous rules and syncs the current list to connected clients, where JEI refreshes its examples.
+### Manage the active maker effects
 
-`FoodSafety.onDrink(callback)` is the flexible interface. A callback can inspect any drink data and calculate different effects or parameters in JavaScript, but JEI cannot infer and list those custom behaviors. `FoodSafety.makerEffect(...)` is the convenient declarative interface. It directly maps a drink list, maker category or UUID, and share threshold to a fixed effect, and JEI can automatically show those rules. Use both when a script needs custom logic plus browsable standard rules.
+Use these methods in `server_scripts` to inspect or change the active list, including rules loaded from the [initial maker effects configuration](../README.md#initial-maker-effects). Changes apply to future drinks immediately and reach online players' JEI at the end of the server tick. Changes live in memory. Reloading server scripts restores the list from disk before the scripts run again.
 
-```js
-// At least 25% rabbit contribution in grape juice grants Jump Boost II for 30 seconds.
-FoodSafety.makerEffect(['kaleidoscope_tavern:grape_bucket'], 'minecraft:rabbit',
-  0.25, 'minecraft:jump_boost', 600, 1)
+| Method | Result |
+| --- | --- |
+| `addMakerEffect(id, ...rule)` | Adds a rule. Returns `false` if the ID already exists. |
+| `updateMakerEffect(id, ...rule)` | Replaces a rule. Returns `false` if the ID is missing. |
+| `setMakerEffect(id, ...rule)` | Adds or replaces a rule under the given ID. |
+| `removeMakerEffect(id)` | Removes a rule. Returns `false` if the ID is missing. |
+| `getMakerEffect(id)` | Returns the rule or `null`. |
+| `listMakerEffects()` | Returns a read-only map from rule IDs to rules. |
 
-// Use a UUID to target one specific player or maid.
-FoodSafety.makerEffect(['kaleidoscope_tavern:wine'], '00000000-0000-0000-0000-000000000001',
-  0.10, 'minecraft:regeneration', 200, 0)
+Pass `drinkItemIds, makerId, minimumShare, effectId, ticks, amplifier` in that order for `...rule`. Rule objects returned by the queries expose `drinkItemIds()`, `makerId()`, `minimumShare()`, `effectId()`, `ticks()` and `amplifier()`. The older `makerEffect(...)` shorthand still adds a rule under a generated ID. Use explicit IDs for rules your scripts will edit.
 
-// Target one maid and let JEI identify her even when she is out of view.
-FoodSafety.makerEffect(['kaleidoscope_tavern:grape_bucket'],
-  'touhou_little_maid:maid/4a7c0000-0000-4000-8000-000000000001',
-  0.50, 'minecraft:haste', 400, 1)
-
-// An empty list applies to all supported Tavern drinks.
-FoodSafety.makerEffect([], 'minecraft:warden', 0.10, 'minecraft:darkness', 200, 0)
-```
-
-Entity type IDs match the recorded species or category. `minecraft:player` and `touhou_little_maid:maid` aggregate individual records by category when those records include an entity type, while UUIDs match one individual player or maid entry. Older UUID records without an entity type remain addressable by UUID. Concentrated cocktails can have a share greater than `1.0`.
-
-An event handler already loaded from `server_scripts` can call `FoodSafety.makerEffect(...)` while the game is running. The rule applies to drinks consumed after registration. At the end of the server tick, online clients receive the updated rules and JEI refreshes the Barefoot Treading recipes. Identical rules are registered once. Runtime registrations last until the server scripts are reloaded or the world closes. Persist unlocks in world data and register their rules again during script load if they should survive either event.
-
-This example unlocks a glow squid rule the first time a player uses an amethyst shard in the air during the current script session.
+The following example adds a rule on the first use of an amethyst shard in the air and upgrades it on subsequent uses.
 
 ```js
 ItemEvents.rightClicked('minecraft:amethyst_shard', event => {
-  FoodSafety.makerEffect(['kaleidoscope_tavern:grape_bucket'], 'minecraft:glow_squid',
-    0.25, 'minecraft:night_vision', 600, 0)
+  const id = 'kubejs:glow_squid_juice'
+  const drinks = ['kaleidoscope_tavern:grape_bucket']
+  const existing = FoodSafety.getMakerEffect(id)
+  if (existing == null) {
+    FoodSafety.addMakerEffect(id, drinks, 'minecraft:glow_squid', 0.25, 'minecraft:night_vision', 600, 0)
+  } else if (existing.ticks() < 1200) {
+    FoodSafety.updateMakerEffect(id, drinks, 'minecraft:glow_squid', 0.25, 'minecraft:night_vision', 1200, 0)
+  }
 })
 ```
 
-Use `FoodSafety.setMakerEffect(ruleId, drinkItemIds, makerId, minimumShare, effectId, ticks, amplifier)` to register or replace a rule under an ID such as `kubejs:mode_effect`. Use `FoodSafety.removeMakerEffect(ruleId)` to deactivate it. Both changes take effect immediately for drinking and sync to JEI at the end of the server tick. Rules registered with `makerEffect(...)` have no ID and remain active independently.
+For a specific maid, `touhou_little_maid:maid/<UUID>` identifies her as a maid in JEI. JEI uses her own model when she is loaded on the client or stored in the local player's inventory. The maid category and unavailable individual maids use the Wine Fox model. Older UUID records without an entity type remain addressable by UUID.
+
+The declarative rules are straightforward to inspect and automatically appear in JEI. `FoodSafety.onDrink(callback)` lets JavaScript choose effects and parameters from the drink data. JEI previews the declarative rules, while callbacks run when consumed.
+
+### Drink callbacks
 
 Crafted maker lists record the matching declarative effects at the time of crafting. When a category meets its threshold, each contributing maker in that category lists the effect. Callback effects are calculated when the drink is consumed.
 

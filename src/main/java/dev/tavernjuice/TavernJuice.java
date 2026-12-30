@@ -6,6 +6,7 @@ import com.github.ysbbbbbb.kaleidoscopetavern.game.tap.TapBehaviorManager;
 import dev.tavernjuice.block.CocktailMakersBlockEntity;
 import dev.tavernjuice.compat.FoodSafetyScripts;
 import dev.tavernjuice.compat.FoodSafetyNetwork;
+import dev.tavernjuice.compat.MakerEffectConfig;
 import dev.tavernjuice.block.FluidMachineBlock;
 import com.github.ysbbbbbb.kaleidoscopetavern.init.ModBlocks;
 import dev.tavernjuice.block.FluidMachineBlockEntity;
@@ -105,6 +106,7 @@ public final class TavernJuice {
         NeoForge.EVENT_BUS.addListener(FoodSafetyScripts::finishDrink);
         NeoForge.EVENT_BUS.addListener(FoodSafetyNetwork::onPlayerLogin);
         NeoForge.EVENT_BUS.addListener(FoodSafetyNetwork::onServerTick);
+        NeoForge.EVENT_BUS.addListener(MakerEffectConfig::onAddReloadListeners);
     }
 
     private static void registerTapBehaviors(FMLCommonSetupEvent event) {

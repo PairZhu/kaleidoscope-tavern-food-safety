@@ -2,7 +2,7 @@
 
 [English](kubejs.md) · 简体中文 · [主文档](../README.zh-CN.md)
 
-在运行游戏逻辑的一端安装 KubeJS。开发使用 KubeJS 2101.7.2-build.368 和 Rhino 2101.2.7-build.85。把规则放在 `kubejs/server_scripts/food_safety.js`，在脚本顶层调用 `FoodSafety`。重载服务端脚本时会清除并重新注册规则。
+在运行游戏逻辑的一端安装 KubeJS。开发使用 KubeJS 2101.7.2-build.368 和 Rhino 2101.2.7-build.85。在 `kubejs/server_scripts` 中使用 `FoodSafety` 配置机器、注册饮用回调或修改当前生效的制作者效果。
 
 ## 机器配方
 
@@ -50,42 +50,41 @@ FoodSafety.onMix(batch => {
 
 ## 饮用效果
 
-使用 `FoodSafety.makerEffect(drinkItemIds, makerId, minimumShare, effectId, ticks, amplifier)` 明确指定饮品列表、制作者、阈值和效果。空饮品列表表示对所有受支持的森罗酒馆饮品生效。`makerId` 可以是实体种类 ID，也可以是 UUID。`minecraft:player` 匹配所有玩家，包括记录为个人 UUID 的玩家；`touhou_little_maid:maid` 匹配所有女仆。也可以用 UUID 指定某一位玩家或女仆。指定某位女仆时可使用 `touhou_little_maid:maid/<UUID>`，这样她不在客户端视野内时，JEI 也能识别女仆类型。指定女仆在客户端已加载或收纳于本地玩家物品栏时，JEI 使用她自己的模型。女仆类别和无法获取模型的指定女仆使用酒狐。其它实体种类 ID 匹配按该物种记录的制作者。`minimumShare` 是比例值，`0.25` 表示 25%。指定制作者或类别参与制作且占比达到阈值时，饮用后会获得效果。阈值设为 `0` 时，只要有份额就会触发。规则可在 `server_scripts` 注册，重载脚本会替换之前注册的规则，并把当前规则同步给已连接客户端，由 JEI 刷新对应示例。
+### 管理当前生效的制作者效果
 
-已加载的 `server_scripts` 事件可以在游戏运行中调用 `FoodSafety.makerEffect(...)`。注册后喝下符合条件的饮品就会获得效果。服务端在当前刻结束时向在线玩家同步规则，JEI 随即刷新「赤足踩踏」配方。完全相同的规则只注册一次。运行时规则保留到服务端脚本重载或世界关闭。如果解锁状态需要长期保存，可把它写入世界数据，并在脚本加载时重新注册对应规则。
+这些接口可以在 `server_scripts` 中查询和修改当前规则，包括从[初始制作者效果配置](../README.zh-CN.md#初始制作者效果)加载的规则。修改立即影响后续饮用效果，并在服务端刻结束时同步到在线玩家的 JEI。修改仅存于内存。重载服务端脚本时，先从配置文件恢复初始列表，再执行脚本。
 
-以下示例在玩家首次手持紫水晶碎片对空右键时，注册发光鱿鱼的葡萄汁效果。
+| 方法 | 返回值与行为 |
+| --- | --- |
+| `addMakerEffect(id, ...rule)` | 新增规则。ID 已存在时返回 `false`。 |
+| `updateMakerEffect(id, ...rule)` | 替换规则。ID 不存在时返回 `false`。 |
+| `setMakerEffect(id, ...rule)` | 按 ID 新增或替换规则。 |
+| `removeMakerEffect(id)` | 删除规则。ID 不存在时返回 `false`。 |
+| `getMakerEffect(id)` | 返回规则，ID 不存在时返回 `null`。 |
+| `listMakerEffects()` | 返回从规则 ID 到规则的只读映射。 |
+
+`...rule` 依次填写 `drinkItemIds, makerId, minimumShare, effectId, ticks, amplifier`。查询返回的规则对象提供 `drinkItemIds()`、`makerId()`、`minimumShare()`、`effectId()`、`ticks()` 和 `amplifier()`。旧的 `makerEffect(...)` 写法仍可用，规则 ID 自动生成。需要通过脚本反复修改的规则请显式指定 ID。
+
+以下示例在第一次手持紫水晶碎片对空右键时新增规则，再次右键时延长效果。
 
 ```js
 ItemEvents.rightClicked('minecraft:amethyst_shard', event => {
-  FoodSafety.makerEffect(['kaleidoscope_tavern:grape_bucket'], 'minecraft:glow_squid',
-    0.25, 'minecraft:night_vision', 600, 0)
+  const id = 'kubejs:glow_squid_juice'
+  const drinks = ['kaleidoscope_tavern:grape_bucket']
+  const existing = FoodSafety.getMakerEffect(id)
+  if (existing == null) {
+    FoodSafety.addMakerEffect(id, drinks, 'minecraft:glow_squid', 0.25, 'minecraft:night_vision', 600, 0)
+  } else if (existing.ticks() < 1200) {
+    FoodSafety.updateMakerEffect(id, drinks, 'minecraft:glow_squid', 0.25, 'minecraft:night_vision', 1200, 0)
+  }
 })
 ```
 
-用 `FoodSafety.setMakerEffect(ruleId, drinkItemIds, makerId, minimumShare, effectId, ticks, amplifier)` 按 ID 注册或替换规则，例如 `kubejs:mode_effect`。用 `FoodSafety.removeMakerEffect(ruleId)` 停用该规则。两种变更都会立即影响饮用效果，并在服务端刻结束时同步到 JEI。通过 `makerEffect(...)` 注册的规则没有 ID，独立生效。
+指定女仆时可用 `touhou_little_maid:maid/<UUID>` 告知 JEI 这是女仆。女仆在客户端已加载或收纳于本地玩家物品栏时，JEI 使用她自己的模型。女仆类别和无法获取模型的指定女仆使用酒狐。没有实体种类数据的旧 UUID 记录仍可按 UUID 指定。
 
-`FoodSafety.onDrink(callback)` 更灵活。回调可以检查饮品数据，并在 JavaScript 中自定义效果和参数，但 JEI 无法推断并列出这些自定义行为。`FoodSafety.makerEffect(...)` 更方便，直接声明饮品列表、制作者类别或 UUID、占比阈值和固定效果，JEI 可以自动展示这些规则。需要自定义逻辑并展示标准规则时，可以同时使用两者。
+声明式规则便于查询，也会自动显示在 JEI。`FoodSafety.onDrink(callback)` 允许用 JavaScript 根据饮品数据自定义效果和参数。JEI 展示声明式规则，回调在实际饮用时执行。
 
-```js
-// 葡萄汁中的兔子贡献达到 25% 时，给予 30 秒跳跃提升 II。
-FoodSafety.makerEffect(['kaleidoscope_tavern:grape_bucket'], 'minecraft:rabbit',
-  0.25, 'minecraft:jump_boost', 600, 1)
-
-// 用 UUID 指定某一位玩家或女仆。
-FoodSafety.makerEffect(['kaleidoscope_tavern:wine'], '00000000-0000-0000-0000-000000000001',
-  0.10, 'minecraft:regeneration', 200, 0)
-
-// 指定一位女仆，让 JEI 在她不在视野内时也能识别类型。
-FoodSafety.makerEffect(['kaleidoscope_tavern:grape_bucket'],
-  'touhou_little_maid:maid/4a7c0000-0000-4000-8000-000000000001',
-  0.50, 'minecraft:haste', 400, 1)
-
-// 空列表表示对所有受支持的森罗酒馆饮品生效。
-FoodSafety.makerEffect([], 'minecraft:warden', 0.10, 'minecraft:darkness', 200, 0)
-```
-
-实体种类 ID 匹配记录的物种或类别。`minecraft:player` 和 `touhou_little_maid:maid` 会分别汇总带有对应实体种类数据的玩家或女仆个人记录，UUID 则只匹配一位玩家或女仆。没有实体种类数据的旧 UUID 记录仍可按 UUID 指定。浓缩鸡尾酒的制作者占比可以大于 `1.0`。
+### 饮用回调
 
 完整制作者名单记录合成时命中的声明式效果。某类别的总占比达到阈值时，该类别下有贡献的每位制作者都会列出此效果。回调效果在实际饮用时计算。
 

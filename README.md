@@ -63,7 +63,37 @@ Edit `config/kaleidoscope-tavern-food-safety-common.toml` on the server or in yo
 
 Existing maker lists remain readable after lowering the limit. The next blend uses the new limit.
 
-Use the [KubeJS API guide](docs/kubejs.md) to define custom machine recipes, change the resulting fluid, or add drink effects based on maker shares.
+### Initial maker effects
+
+Edit `config/kaleidoscope-tavern-food-safety-maker-effects.json` on the server or in your single-player instance. The first world load creates an empty file (`{}`) if needed. Open a world or run `/reload` to load the file. KubeJS is optional for configured effects.
+
+```json
+{
+  "example:rabbit_juice": {
+    "drinks": ["kaleidoscope_tavern:grape_bucket"],
+    "maker": "minecraft:rabbit",
+    "minimumShare": 0.25,
+    "effect": "minecraft:jump_boost",
+    "ticks": 600,
+    "amplifier": 1
+  }
+}
+```
+
+Each key is a unique namespaced rule ID. This example grants Jump Boost II for 30 seconds when rabbits contribute at least 25% of the grape juice.
+
+| Field | Value |
+| --- | --- |
+| `drinks` | Tavern drink item IDs. An empty array matches all supported drinks. |
+| `maker` | An entity type, a player or maid UUID, or `touhou_little_maid:maid/<UUID>` for a specific maid. `minecraft:player` and `touhou_little_maid:maid` match all players and all maids respectively. |
+| `minimumShare` | Inclusive ratio, where `0.25` is 25%. Use `0` for any positive contribution. Concentrated cocktails can exceed `1.0`. |
+| `effect` | Registered status effect ID. |
+| `ticks` | Positive integer duration. There are 20 ticks per second. |
+| `amplifier` | Integer from 0 to 255. `0` is level I. |
+
+Invalid entries are skipped with a warning in the server log. If the file cannot be read or parsed as a JSON object, the server starts with an empty initial list and logs the error.
+
+The server loads the initial list before running `server_scripts`. Scripts can change the active list in memory, and the server syncs it to JEI's Barefoot Treading category. Reloading server scripts restores the initial list from disk before running the scripts again. See the [KubeJS API guide](docs/kubejs.md) for runtime rule edits, machine recipes, and drink callbacks.
 
 ## Building from source
 

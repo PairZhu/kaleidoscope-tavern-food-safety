@@ -7,6 +7,7 @@ import com.mojang.logging.LogUtils;
 import dev.tavernjuice.FoodSafetyConfig;
 import dev.tavernjuice.JuiceData;
 import dev.tavernjuice.Shares;
+import dev.tavernjuice.TavernJuice;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -19,12 +20,11 @@ import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
@@ -38,9 +38,9 @@ public final class FoodSafetyScripts {
     private final List<Consumer<Batch>> filterCallbacks = new CopyOnWriteArrayList<>();
     private final List<Consumer<Drink>> drinkCallbacks = new CopyOnWriteArrayList<>();
     private final Object makerEffectLock = new Object();
-    private final Set<MakerEffect> unkeyedMakerEffects = new LinkedHashSet<>();
-    private final Map<ResourceLocation, MakerEffect> keyedMakerEffects = new LinkedHashMap<>();
+    private final Map<String, MakerEffect> keyedMakerEffects = new LinkedHashMap<>();
     private volatile List<MakerEffect> makerEffects = List.of();
+    private int legacyRuleIndex;
     private boolean loadingScripts;
     private boolean makerEffectsChanged;
     private volatile Runnable makerEffectListener = () -> {};
@@ -55,10 +55,16 @@ public final class FoodSafetyScripts {
         drinkCallbacks.clear();
         synchronized (makerEffectLock) {
             loadingScripts = true;
-            unkeyedMakerEffects.clear();
+        }
+        resetMakerEffects(MakerEffectConfig.load());
+    }
+
+    void resetMakerEffects(Map<String, MakerEffect> initialRules) {
+        synchronized (makerEffectLock) {
             keyedMakerEffects.clear();
-            makerEffects = List.of();
-            makerEffectsChanged = true;
+            keyedMakerEffects.putAll(initialRules);
+            legacyRuleIndex = 0;
+            publishMakerEffects();
         }
     }
 
@@ -91,41 +97,89 @@ public final class FoodSafetyScripts {
 
     public void onDrink(Consumer<Drink> callback) { drinkCallbacks.add(callback); }
 
+    @Deprecated
     public void makerEffect(List<String> itemIds, String makerId, double minimumShare,
                             String effectId, int ticks, int amplifier) {
         MakerEffect rule = createMakerEffect(itemIds, makerId, minimumShare, effectId, ticks, amplifier);
         synchronized (makerEffectLock) {
-            if (unkeyedMakerEffects.add(rule)) publishMakerEffects();
+            if (keyedMakerEffects.containsValue(rule)) return;
+            String id;
+            do {
+                id = TavernJuice.ID + ":legacy/" + ++legacyRuleIndex;
+            } while (keyedMakerEffects.containsKey(id));
+            keyedMakerEffects.put(id, rule);
+            publishMakerEffects();
+        }
+    }
+
+    public boolean addMakerEffect(String ruleId, List<String> itemIds, String makerId, double minimumShare,
+                                  String effectId, int ticks, int amplifier) {
+        String id = normalizeRuleId(ruleId);
+        synchronized (makerEffectLock) {
+            if (keyedMakerEffects.containsKey(id)) return false;
+            keyedMakerEffects.put(id, createMakerEffect(itemIds, makerId, minimumShare, effectId, ticks, amplifier));
+            publishMakerEffects();
+            return true;
+        }
+    }
+
+    public boolean updateMakerEffect(String ruleId, List<String> itemIds, String makerId, double minimumShare,
+                                     String effectId, int ticks, int amplifier) {
+        String id = normalizeRuleId(ruleId);
+        synchronized (makerEffectLock) {
+            if (!keyedMakerEffects.containsKey(id)) return false;
+            keyedMakerEffects.put(id, createMakerEffect(itemIds, makerId, minimumShare, effectId, ticks, amplifier));
+            publishMakerEffects();
+            return true;
         }
     }
 
     public void setMakerEffect(String ruleId, List<String> itemIds, String makerId, double minimumShare,
                                String effectId, int ticks, int amplifier) {
-        ResourceLocation id = ResourceLocation.parse(ruleId);
+        String id = normalizeRuleId(ruleId);
         MakerEffect rule = createMakerEffect(itemIds, makerId, minimumShare, effectId, ticks, amplifier);
         synchronized (makerEffectLock) {
             if (!rule.equals(keyedMakerEffects.put(id, rule))) publishMakerEffects();
         }
     }
 
-    public void removeMakerEffect(String ruleId) {
-        ResourceLocation id = ResourceLocation.parse(ruleId);
+    public boolean removeMakerEffect(String ruleId) {
+        String id = normalizeRuleId(ruleId);
         synchronized (makerEffectLock) {
-            if (keyedMakerEffects.remove(id) != null) publishMakerEffects();
+            if (keyedMakerEffects.remove(id) == null) return false;
+            publishMakerEffects();
+            return true;
         }
     }
 
+    public MakerEffect getMakerEffect(String ruleId) {
+        String id = normalizeRuleId(ruleId);
+        synchronized (makerEffectLock) {
+            return keyedMakerEffects.get(id);
+        }
+    }
+
+    public Map<String, MakerEffect> listMakerEffects() {
+        synchronized (makerEffectLock) {
+            return Collections.unmodifiableMap(new LinkedHashMap<>(keyedMakerEffects));
+        }
+    }
+
+    static String normalizeRuleId(String ruleId) {
+        ResourceLocation id = ResourceLocation.parse(ruleId);
+        if (id.getPath().isEmpty()) throw new IllegalArgumentException("Maker effect rule ID has an empty path");
+        return id.toString();
+    }
+
     private void publishMakerEffects() {
-        Set<MakerEffect> rules = new LinkedHashSet<>(unkeyedMakerEffects);
-        rules.addAll(keyedMakerEffects.values());
-        List<MakerEffect> snapshot = List.copyOf(rules);
+        List<MakerEffect> snapshot = keyedMakerEffects.values().stream().distinct().toList();
         if (!snapshot.equals(makerEffects)) {
             makerEffects = snapshot;
             makerEffectsChanged = true;
         }
     }
 
-    private static MakerEffect createMakerEffect(List<String> itemIds, String makerId, double minimumShare,
+    static MakerEffect createMakerEffect(List<String> itemIds, String makerId, double minimumShare,
                                                 String effectId, int ticks, int amplifier) {
         List<String> drinks = itemIds.stream().map(itemId -> {
             ResourceLocation item = ResourceLocation.parse(itemId);

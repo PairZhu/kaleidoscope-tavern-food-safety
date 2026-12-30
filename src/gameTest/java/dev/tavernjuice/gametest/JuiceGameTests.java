@@ -930,17 +930,29 @@ public final class JuiceGameTests {
         var shares = new Shares(List.of(new Shares.Maker(maker, "minecraft:player", "Maker", 500_000)));
 
         try {
-            for (String effect : List.of("minecraft:poison", "minecraft:health_boost", "minecraft:poison")) {
-                api.setMakerEffect(ruleId, drinks, maker.toString(), 0.50, effect, 200, 0);
-                api.setMakerEffect(ruleId, drinks, maker.toString(), 0.50, effect, 200, 0);
+            test.assertFalse(api.updateMakerEffect(ruleId, drinks, maker.toString(), 0.50, "minecraft:poison", 200, 0),
+                    "update does not create a missing rule");
+            test.assertTrue(api.addMakerEffect(ruleId, drinks, maker.toString(), 0.50, "minecraft:poison", 200, 0),
+                    "add creates a rule");
+            test.assertFalse(api.addMakerEffect(ruleId, drinks, maker.toString(), 0.50, "minecraft:health_boost", 200, 0),
+                    "add does not replace an existing rule");
+            var initial = api.listMakerEffects();
+            for (String effect : List.of("minecraft:health_boost", "minecraft:poison")) {
+                test.assertTrue(api.updateMakerEffect(ruleId, drinks, maker.toString(), 0.50, effect, 200, 0),
+                        "update finds the existing rule");
+                test.assertValueEqual(api.getMakerEffect(ruleId).effectId(), effect, "get returns the active rule");
                 var current = FoodSafetyScripts.applicableMakerEffects(juice, shares).stream()
                         .filter(rule -> maker.toString().equals(rule.makerId()))
                         .map(FoodSafetyScripts.MakerEffect::effectId).toList();
                 test.assertValueEqual(current, List.of(effect), "only the current mode effect applies");
             }
+            test.assertValueEqual(initial.get(ruleId).effectId(), "minecraft:poison", "list returns a snapshot");
         } finally {
             api.removeMakerEffect(ruleId);
         }
+        test.assertTrue(api.getMakerEffect(ruleId) == null && !api.listMakerEffects().containsKey(ruleId),
+                "removed rule is absent from both queries");
+        test.assertFalse(api.removeMakerEffect(ruleId), "removing an absent rule returns false");
         test.assertFalse(api.makerEffects().stream().anyMatch(rule -> maker.toString().equals(rule.makerId())),
                 "removed rule is absent from the snapshot sent to JEI");
         test.succeed();

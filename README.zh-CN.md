@@ -63,7 +63,37 @@
 
 降低上限后已有名单仍可读取。下一次混合时使用新上限。
 
-参阅 [KubeJS 接口文档](docs/kubejs.zh-CN.md)，了解如何添加机器配方、修改流体产物，或按制作者份额给饮用者添加效果。
+### 初始制作者效果
+
+在服务端或单人游戏实例中编辑 `config/kaleidoscope-tavern-food-safety-maker-effects.json`。首次加载世界时会生成空配置 `{}`。进入世界或运行 `/reload` 后读取该文件。安装 KubeJS 是可选的，配置中的饮用效果可以独立生效。
+
+```json
+{
+  "example:rabbit_juice": {
+    "drinks": ["kaleidoscope_tavern:grape_bucket"],
+    "maker": "minecraft:rabbit",
+    "minimumShare": 0.25,
+    "effect": "minecraft:jump_boost",
+    "ticks": 600,
+    "amplifier": 1
+  }
+}
+```
+
+每个键都是唯一的带命名空间的规则 ID。示例中，兔子的贡献达到葡萄汁的 25% 时，饮用后获得 30 秒跳跃提升 II。
+
+| 字段 | 取值 |
+| --- | --- |
+| `drinks` | 森罗酒馆饮品的物品 ID 数组。空数组匹配所有受支持的饮品。 |
+| `maker` | 实体种类、玩家或女仆 UUID，或用于指定女仆的 `touhou_little_maid:maid/<UUID>`。`minecraft:player` 和 `touhou_little_maid:maid` 分别匹配所有玩家和所有女仆。 |
+| `minimumShare` | 制作者占比达到此值即可触发，`0.25` 表示 25%。填 `0` 时任何正占比都可触发。浓缩鸡尾酒的占比可大于 `1.0`。 |
+| `effect` | 已注册的药水效果 ID。 |
+| `ticks` | 持续时间，填写正整数。20 刻为 1 秒。 |
+| `amplifier` | 0 到 255 的整数，`0` 表示 I 级。 |
+
+无效条目会跳过并在服务端日志中提示。文件无法读取或无法解析为 JSON 对象时，服务端会记录错误并使用空的初始列表。
+
+执行 `server_scripts` 前会先加载初始列表。脚本修改存于内存，服务端会同步给 JEI 的「赤足踩踏」分类。重载服务端脚本时会先从文件恢复，再运行脚本。动态规则、机器配方和饮用回调的用法见 [KubeJS 接口文档](docs/kubejs.zh-CN.md)。
 
 ## 从源码构建
 
