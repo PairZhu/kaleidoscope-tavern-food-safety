@@ -19,12 +19,14 @@ import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 public final class FoodSafetyScripts {
@@ -35,8 +37,10 @@ public final class FoodSafetyScripts {
     private final List<Consumer<Batch>> mixerCallbacks = new CopyOnWriteArrayList<>();
     private final List<Consumer<Batch>> filterCallbacks = new CopyOnWriteArrayList<>();
     private final List<Consumer<Drink>> drinkCallbacks = new CopyOnWriteArrayList<>();
-    private final CopyOnWriteArrayList<MakerEffect> makerEffects = new CopyOnWriteArrayList<>();
     private final Object makerEffectLock = new Object();
+    private final Set<MakerEffect> unkeyedMakerEffects = new LinkedHashSet<>();
+    private final Map<ResourceLocation, MakerEffect> keyedMakerEffects = new LinkedHashMap<>();
+    private volatile List<MakerEffect> makerEffects = List.of();
     private boolean loadingScripts;
     private boolean makerEffectsChanged;
     private volatile Runnable makerEffectListener = () -> {};
@@ -51,7 +55,9 @@ public final class FoodSafetyScripts {
         drinkCallbacks.clear();
         synchronized (makerEffectLock) {
             loadingScripts = true;
-            makerEffects.clear();
+            unkeyedMakerEffects.clear();
+            keyedMakerEffects.clear();
+            makerEffects = List.of();
             makerEffectsChanged = true;
         }
     }
@@ -87,6 +93,40 @@ public final class FoodSafetyScripts {
 
     public void makerEffect(List<String> itemIds, String makerId, double minimumShare,
                             String effectId, int ticks, int amplifier) {
+        MakerEffect rule = createMakerEffect(itemIds, makerId, minimumShare, effectId, ticks, amplifier);
+        synchronized (makerEffectLock) {
+            if (unkeyedMakerEffects.add(rule)) publishMakerEffects();
+        }
+    }
+
+    public void setMakerEffect(String ruleId, List<String> itemIds, String makerId, double minimumShare,
+                               String effectId, int ticks, int amplifier) {
+        ResourceLocation id = ResourceLocation.parse(ruleId);
+        MakerEffect rule = createMakerEffect(itemIds, makerId, minimumShare, effectId, ticks, amplifier);
+        synchronized (makerEffectLock) {
+            if (!rule.equals(keyedMakerEffects.put(id, rule))) publishMakerEffects();
+        }
+    }
+
+    public void removeMakerEffect(String ruleId) {
+        ResourceLocation id = ResourceLocation.parse(ruleId);
+        synchronized (makerEffectLock) {
+            if (keyedMakerEffects.remove(id) != null) publishMakerEffects();
+        }
+    }
+
+    private void publishMakerEffects() {
+        Set<MakerEffect> rules = new LinkedHashSet<>(unkeyedMakerEffects);
+        rules.addAll(keyedMakerEffects.values());
+        List<MakerEffect> snapshot = List.copyOf(rules);
+        if (!snapshot.equals(makerEffects)) {
+            makerEffects = snapshot;
+            makerEffectsChanged = true;
+        }
+    }
+
+    private static MakerEffect createMakerEffect(List<String> itemIds, String makerId, double minimumShare,
+                                                String effectId, int ticks, int amplifier) {
         List<String> drinks = itemIds.stream().map(itemId -> {
             ResourceLocation item = ResourceLocation.parse(itemId);
             if (BuiltInRegistries.ITEM.getOptional(item).isEmpty()) {
@@ -105,10 +145,7 @@ public final class FoodSafetyScripts {
         if (!Double.isFinite(minimumShare) || minimumShare < 0 || ticks < 1 || amplifier < 0 || amplifier > 255) {
             throw new IllegalArgumentException("Invalid maker effect threshold or effect parameters");
         }
-        MakerEffect rule = new MakerEffect(drinks, maker, minimumShare, effect.toString(), ticks, amplifier);
-        synchronized (makerEffectLock) {
-            if (makerEffects.addIfAbsent(rule)) makerEffectsChanged = true;
-        }
+        return new MakerEffect(drinks, maker, minimumShare, effect.toString(), ticks, amplifier);
     }
 
     private static String normalizeMakerId(String makerId) {
@@ -129,7 +166,7 @@ public final class FoodSafetyScripts {
         return entityType.toString();
     }
 
-    public List<MakerEffect> makerEffects() { return List.copyOf(makerEffects); }
+    public List<MakerEffect> makerEffects() { return makerEffects; }
 
     public static List<MakerEffect> applicableMakerEffects(ItemStack item, Shares shares) {
         if (shares == null || !isSupportedDrink(item)) return List.of();

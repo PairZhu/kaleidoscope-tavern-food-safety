@@ -63,6 +63,8 @@ ItemEvents.rightClicked('minecraft:amethyst_shard', event => {
 })
 ```
 
+用 `FoodSafety.setMakerEffect(ruleId, drinkItemIds, makerId, minimumShare, effectId, ticks, amplifier)` 按 ID 注册或替换规则，例如 `kubejs:mode_effect`。用 `FoodSafety.removeMakerEffect(ruleId)` 停用该规则。两种变更都会立即影响饮用效果，并在服务端刻结束时同步到 JEI。通过 `makerEffect(...)` 注册的规则没有 ID，独立生效。
+
 `FoodSafety.onDrink(callback)` 更灵活。回调可以检查饮品数据，并在 JavaScript 中自定义效果和参数，但 JEI 无法推断并列出这些自定义行为。`FoodSafety.makerEffect(...)` 更方便，直接声明饮品列表、制作者类别或 UUID、占比阈值和固定效果，JEI 可以自动展示这些规则。需要自定义逻辑并展示标准规则时，可以同时使用两者。
 
 ```js

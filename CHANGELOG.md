@@ -2,6 +2,10 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md) · [README](README.md)
 
+## 0.1.53
+
+- KubeJS can replace or remove maker effects by rule ID while the game is running. JEI updates when the rules change.
+
 ## 0.1.52
 
 - Maker effects registered by a running KubeJS event now sync to online players and refresh JEI's Barefoot Treading recipes without a reload.

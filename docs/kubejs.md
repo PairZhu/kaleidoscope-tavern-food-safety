@@ -85,6 +85,8 @@ ItemEvents.rightClicked('minecraft:amethyst_shard', event => {
 })
 ```
 
+Use `FoodSafety.setMakerEffect(ruleId, drinkItemIds, makerId, minimumShare, effectId, ticks, amplifier)` to register or replace a rule under an ID such as `kubejs:mode_effect`. Use `FoodSafety.removeMakerEffect(ruleId)` to deactivate it. Both changes take effect immediately for drinking and sync to JEI at the end of the server tick. Rules registered with `makerEffect(...)` have no ID and remain active independently.
+
 Crafted maker lists record the matching declarative effects at the time of crafting. When a category meets its threshold, each contributing maker in that category lists the effect. Callback effects are calculated when the drink is consumed.
 
 `FoodSafety.onDrink(callback)` runs after a living entity finishes a supported Tavern drink. Contribution queries return mB and can include fractions, such as 187.5 mB for a 75% share in a 250 mB bottle. A concentrated cocktail can have more maker parts than its own volume. An unsigned drink has zero share for every entity type. Older UUID-only entries are still included in the full maker list and have no entity type to query.

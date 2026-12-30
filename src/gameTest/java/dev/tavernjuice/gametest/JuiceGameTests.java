@@ -921,6 +921,32 @@ public final class JuiceGameTests {
     }
 
     @GameTest(template = "test_empty")
+    public static void replaceMakerEffect(GameTestHelper test) {
+        var api = FoodSafetyScripts.API;
+        var ruleId = "tavern_juice_provenance:mode_switch_test";
+        var maker = UUID.fromString("1b86941a-40bb-474b-83fa-2a37e254319a");
+        var juice = new ItemStack(ModItems.GRAPE_BUCKET.get());
+        var drinks = List.of(BuiltInRegistries.ITEM.getKey(juice.getItem()).toString());
+        var shares = new Shares(List.of(new Shares.Maker(maker, "minecraft:player", "Maker", 500_000)));
+
+        try {
+            for (String effect : List.of("minecraft:poison", "minecraft:health_boost", "minecraft:poison")) {
+                api.setMakerEffect(ruleId, drinks, maker.toString(), 0.50, effect, 200, 0);
+                api.setMakerEffect(ruleId, drinks, maker.toString(), 0.50, effect, 200, 0);
+                var current = FoodSafetyScripts.applicableMakerEffects(juice, shares).stream()
+                        .filter(rule -> maker.toString().equals(rule.makerId()))
+                        .map(FoodSafetyScripts.MakerEffect::effectId).toList();
+                test.assertValueEqual(current, List.of(effect), "only the current mode effect applies");
+            }
+        } finally {
+            api.removeMakerEffect(ruleId);
+        }
+        test.assertFalse(api.makerEffects().stream().anyMatch(rule -> maker.toString().equals(rule.makerId())),
+                "removed rule is absent from the snapshot sent to JEI");
+        test.succeed();
+    }
+
+    @GameTest(template = "test_empty")
     public static void declarativePlayerCategoryEffect(GameTestHelper test) {
         var player = test.makeMockPlayer(GameType.SURVIVAL);
         var itemId = ResourceLocation.fromNamespaceAndPath("kaleidoscope_tavern", "grape_bucket");
