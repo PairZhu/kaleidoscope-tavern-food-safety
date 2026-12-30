@@ -82,7 +82,7 @@ ItemEvents.rightClicked('minecraft:amethyst_shard', event => {
 
 Use `minecraft:player/<UUID>` for a specific player and `touhou_little_maid:maid/<UUID>` for a specific maid. The same selectors work in `drink.makerShare(makerId)`. For a player, use the UUID the server records, including the offline-mode UUID where applicable. A bare UUID still matches older records without a type.
 
-JEI uses the player preview for a typed player selector. It uses a specific maid's model when she is loaded on the client or stored in the local player's inventory. The maid category and unavailable individual maids use the Wine Fox model.
+JEI shows Steve for the generic `minecraft:player` selector and previews the selected player for `minecraft:player/<UUID>`. It uses a specific maid's model when she is loaded on the client or stored in the local player's inventory. The maid category and unavailable individual maids use the Wine Fox model.
 
 The declarative rules are straightforward to inspect and automatically appear in JEI. `FoodSafety.onDrink(callback)` lets JavaScript choose effects and parameters from the drink data. JEI previews the declarative rules, while callbacks run when consumed.
 

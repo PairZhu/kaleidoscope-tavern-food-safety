@@ -82,7 +82,7 @@ ItemEvents.rightClicked('minecraft:amethyst_shard', event => {
 
 用 `minecraft:player/<UUID>` 指定某位玩家，用 `touhou_little_maid:maid/<UUID>` 指定某位女仆。`drink.makerShare(makerId)` 使用相同的写法。玩家 UUID 以服务器记录为准，离线服务器应填写离线 UUID。没有实体种类数据的旧记录仍可用裸 UUID 匹配。
 
-JEI 会为带类型的玩家选择器显示玩家预览。女仆在客户端已加载或收纳于本地玩家物品栏时，JEI 使用她自己的模型。女仆类别和无法获取模型的指定女仆使用酒狐。
+JEI 对通用的 `minecraft:player` 固定显示史蒂夫，对 `minecraft:player/<UUID>` 显示指定玩家的预览。女仆在客户端已加载或收纳于本地玩家物品栏时，JEI 使用她自己的模型。女仆类别和无法获取模型的指定女仆使用酒狐。
 
 声明式规则便于查询，也会自动显示在 JEI。`FoodSafety.onDrink(callback)` 允许用 JavaScript 根据饮品数据自定义效果和参数。JEI 展示声明式规则，回调在实际饮用时执行。
 

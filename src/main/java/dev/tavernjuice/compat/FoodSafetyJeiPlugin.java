@@ -263,6 +263,9 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
         private static final int SLOT_Y = 35;
         private static final int LABEL_Y = 58;
         private static final float LABEL_SCALE = 0.8F;
+        private static final PlayerSkin STEVE_SKIN = new PlayerSkin(
+                ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png"),
+                null, null, null, PlayerSkin.Model.WIDE, true);
         private final Component title = Component.translatable(TEXT + "maker_effect_title");
         private final IDrawable icon;
         private final Map<EntityType<?>, Optional<LivingEntity>> previews = new HashMap<>();
@@ -335,7 +338,6 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
                 }
             }
             if (recipe.makerType() == null) return null;
-            if (recipe.makerType() == EntityType.PLAYER) return client.player;
             return previews.computeIfAbsent(recipe.makerType(), this::createPreview).orElse(null);
         }
 
@@ -438,6 +440,19 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
         }
 
         private Optional<LivingEntity> createPreview(EntityType<?> type) {
+            if (type == EntityType.PLAYER) {
+                return Optional.of(new RemotePlayer(previewLevel, new GameProfile(new UUID(0L, 0L), "Steve")) {
+                    @Override
+                    public PlayerSkin getSkin() {
+                        return STEVE_SKIN;
+                    }
+
+                    @Override
+                    public boolean isModelPartShown(PlayerModelPart part) {
+                        return true;
+                    }
+                });
+            }
             try {
                 Entity entity = type.create(previewLevel);
                 if (entity instanceof LivingEntity living) {
