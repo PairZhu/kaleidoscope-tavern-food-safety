@@ -52,6 +52,17 @@ FoodSafety.onMix(batch => {
 
 使用 `FoodSafety.makerEffect(drinkItemIds, makerId, minimumShare, effectId, ticks, amplifier)` 明确指定饮品列表、制作者、阈值和效果。空饮品列表表示对所有受支持的森罗酒馆饮品生效。`makerId` 可以是实体种类 ID，也可以是 UUID。`minecraft:player` 匹配所有玩家，包括记录为个人 UUID 的玩家；`touhou_little_maid:maid` 匹配所有女仆。也可以用 UUID 指定某一位玩家或女仆。指定某位女仆时可使用 `touhou_little_maid:maid/<UUID>`，这样她不在客户端视野内时，JEI 也能识别女仆类型。指定女仆在客户端已加载或收纳于本地玩家物品栏时，JEI 使用她自己的模型。女仆类别和无法获取模型的指定女仆使用酒狐。其它实体种类 ID 匹配按该物种记录的制作者。`minimumShare` 是比例值，`0.25` 表示 25%。指定制作者或类别参与制作且占比达到阈值时，饮用后会获得效果。阈值设为 `0` 时，只要有份额就会触发。规则可在 `server_scripts` 注册，重载脚本会替换之前注册的规则，并把当前规则同步给已连接客户端，由 JEI 刷新对应示例。
 
+已加载的 `server_scripts` 事件可以在游戏运行中调用 `FoodSafety.makerEffect(...)`。注册后喝下符合条件的饮品就会获得效果。服务端在当前刻结束时向在线玩家同步规则，JEI 随即刷新「赤足踩踏」配方。完全相同的规则只注册一次。运行时规则保留到服务端脚本重载或世界关闭。如果解锁状态需要长期保存，可把它写入世界数据，并在脚本加载时重新注册对应规则。
+
+以下示例在玩家首次手持紫水晶碎片对空右键时，注册发光鱿鱼的葡萄汁效果。
+
+```js
+ItemEvents.rightClicked('minecraft:amethyst_shard', event => {
+  FoodSafety.makerEffect(['kaleidoscope_tavern:grape_bucket'], 'minecraft:glow_squid',
+    0.25, 'minecraft:night_vision', 600, 0)
+})
+```
+
 `FoodSafety.onDrink(callback)` 更灵活。回调可以检查饮品数据，并在 JavaScript 中自定义效果和参数，但 JEI 无法推断并列出这些自定义行为。`FoodSafety.makerEffect(...)` 更方便，直接声明饮品列表、制作者类别或 UUID、占比阈值和固定效果，JEI 可以自动展示这些规则。需要自定义逻辑并展示标准规则时，可以同时使用两者。
 
 ```js

@@ -19,6 +19,6 @@
     "ShakerItemMixin",
     "SignatureCocktailBlockMixin"
   ],
-  "client": ["CreateBasinJeiMixin", "JadeFluidViewMixin"],
+  "client": ["CreateBasinJeiMixin", "JadeFluidViewMixin", "JeiRecipeGuiLogicMixin"],
   "injectors": { "defaultRequire": 1 }
 }

@@ -1,7 +1,7 @@
 package dev.tavernjuice.compat;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -15,9 +15,11 @@ public final class FoodSafetyNetwork {
                         FoodSafetyScripts.API.setMakerEffectPreview(payload.rules())));
     }
 
-    public static void syncAll() {
-        if (ServerLifecycleHooks.getCurrentServer() == null) return;
-        PacketDistributor.sendToAllPlayers(new MakerEffectsPayload(FoodSafetyScripts.API.makerEffects()));
+    public static void onServerTick(ServerTickEvent.Post event) {
+        var rules = FoodSafetyScripts.API.takePendingMakerEffects();
+        if (rules != null && !event.getServer().getPlayerList().getPlayers().isEmpty()) {
+            PacketDistributor.sendToAllPlayers(new MakerEffectsPayload(rules));
+        }
     }
 
     public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {

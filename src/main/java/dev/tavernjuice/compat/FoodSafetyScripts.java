@@ -35,18 +35,39 @@ public final class FoodSafetyScripts {
     private final List<Consumer<Batch>> mixerCallbacks = new CopyOnWriteArrayList<>();
     private final List<Consumer<Batch>> filterCallbacks = new CopyOnWriteArrayList<>();
     private final List<Consumer<Drink>> drinkCallbacks = new CopyOnWriteArrayList<>();
-    private final List<MakerEffect> makerEffects = new CopyOnWriteArrayList<>();
+    private final CopyOnWriteArrayList<MakerEffect> makerEffects = new CopyOnWriteArrayList<>();
+    private final Object makerEffectLock = new Object();
+    private boolean loadingScripts;
+    private boolean makerEffectsChanged;
     private volatile Runnable makerEffectListener = () -> {};
     private volatile List<MakerEffect> makerEffectPreview;
 
     private FoodSafetyScripts() {}
 
-    void clear() {
+    void beforeScriptsLoaded() {
         recipes.clear();
         mixerCallbacks.clear();
         filterCallbacks.clear();
         drinkCallbacks.clear();
-        makerEffects.clear();
+        synchronized (makerEffectLock) {
+            loadingScripts = true;
+            makerEffects.clear();
+            makerEffectsChanged = true;
+        }
+    }
+
+    void afterScriptsLoaded() {
+        synchronized (makerEffectLock) {
+            loadingScripts = false;
+        }
+    }
+
+    List<MakerEffect> takePendingMakerEffects() {
+        synchronized (makerEffectLock) {
+            if (loadingScripts || !makerEffectsChanged) return null;
+            makerEffectsChanged = false;
+            return makerEffects();
+        }
     }
 
     public void mixer(String left, int leftMb, String right, int rightMb, String output, int outputMb) {
@@ -84,7 +105,10 @@ public final class FoodSafetyScripts {
         if (!Double.isFinite(minimumShare) || minimumShare < 0 || ticks < 1 || amplifier < 0 || amplifier > 255) {
             throw new IllegalArgumentException("Invalid maker effect threshold or effect parameters");
         }
-        makerEffects.add(new MakerEffect(drinks, maker, minimumShare, effect.toString(), ticks, amplifier));
+        MakerEffect rule = new MakerEffect(drinks, maker, minimumShare, effect.toString(), ticks, amplifier);
+        synchronized (makerEffectLock) {
+            if (makerEffects.addIfAbsent(rule)) makerEffectsChanged = true;
+        }
     }
 
     private static String normalizeMakerId(String makerId) {

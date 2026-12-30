@@ -12,11 +12,11 @@ public final class FoodSafetyKubeJSPlugin implements KubeJSPlugin {
 
     @Override
     public void beforeScriptsLoaded(ScriptManager manager) {
-        if (manager.scriptType.isServer()) FoodSafetyScripts.API.clear();
+        if (manager.scriptType.isServer()) FoodSafetyScripts.API.beforeScriptsLoaded();
     }
 
     @Override
     public void afterScriptsLoaded(ScriptManager manager) {
-        if (manager.scriptType.isServer()) FoodSafetyNetwork.syncAll();
+        if (manager.scriptType.isServer()) FoodSafetyScripts.API.afterScriptsLoaded();
     }
 }
