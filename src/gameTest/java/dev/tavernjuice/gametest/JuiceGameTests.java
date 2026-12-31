@@ -316,18 +316,26 @@ public final class JuiceGameTests {
             inlet = java.util.Arrays.stream(Direction.values())
                     .map(side -> test.getLevel().getCapability(Capabilities.FluidHandler.BLOCK,
                             signed.getBlockPos(), side))
-                    .filter(handler -> handler != null && handler.fill(juice(1000, SECOND), SIMULATE) == 1000)
+                    .filter(handler -> handler != null && handler.fill(juice(1000, FIRST), SIMULATE) == 1000)
                     .findFirst().orElseThrow();
         }
         var marked = juice(1000, SECOND);
         marked.set(DataComponents.CUSTOM_NAME, Component.literal("Different batch"));
         test.assertValueEqual(inlet.fill(marked, EXECUTE), 0, "reject other components");
         test.assertValueEqual(inlet.fill(new FluidStack(Fluids.WATER, 1000), EXECUTE), 0, "reject other fluids");
-        test.assertValueEqual(inlet.fill(juice(1000, SECOND), SIMULATE), 1000, "simulate different makers");
+        test.assertValueEqual(inlet.fill(juice(1000, FIRST), SIMULATE), 1000, "automation accepts the same makers");
+        test.assertValueEqual(inlet.fill(juice(1000, SECOND), SIMULATE), 0, "automation rejects different makers");
         test.assertValueEqual(signed.getFluid().getFluidAmount(), 1000, "simulation keeps volume");
         test.assertValueEqual(JuiceData.makers(signed.getFluid().getFluid()), FIRST, "simulation keeps makers");
-        test.assertValueEqual(inlet.fill(juice(1000, SECOND), EXECUTE), 1000, "merge different makers");
-        test.assertValueEqual(inlet.fill(juice(2500, null), EXECUTE), 2000, "merge only the accepted unsigned juice");
+        test.assertValueEqual(inlet.fill(juice(1000, SECOND), EXECUTE), 0, "automation cannot merge different makers");
+        source.setFluid(juice(1000, SECOND));
+        var secondBucket = FluidUtil.tryFillContainer(new ItemStack(Items.BUCKET), source, 1000, null, true);
+        test.assertTrue(secondBucket.isSuccess() && signed.addFluid(player, secondBucket.getResult()),
+                "a poured bucket can merge different makers");
+        for (int i = 0; i < 2; i++) {
+            test.assertTrue(signed.addFluid(player, new ItemStack(ModItems.GRAPE_BUCKET.get())),
+                    "a poured bucket can merge unsigned juice");
+        }
         test.assertValueEqual(JuiceData.makers(signed.getFluid().getFluid()), expected, "volume-weighted barrel makers");
         plain.getFluid().fill(juice(4000, null), EXECUTE);
         signed.closeLid(null);

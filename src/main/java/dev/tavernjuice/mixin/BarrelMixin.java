@@ -13,11 +13,14 @@ import dev.tavernjuice.block.BarrelJuiceTank;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -34,10 +37,15 @@ abstract class BarrelMixin {
     @Unique
     private ItemStack tavernJuice$placedBottle;
 
-    @WrapOperation(method = "<init>", at = @At(value = "NEW",
-            target = "(I)Lnet/neoforged/neoforge/fluids/capability/templates/FluidTank;"))
-    private FluidTank tavernJuice$createJuiceTank(int capacity, Operation<FluidTank> original) {
-        return new BarrelJuiceTank(capacity, (BarrelBlockEntity) (Object) this);
+    @WrapOperation(method = "addFluid", at = @At(value = "INVOKE",
+            target = "Lcom/github/ysbbbbbb/kaleidoscopetavern/util/FluidUtils;emptyItem(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/neoforged/neoforge/fluids/capability/IFluidHandler;I)Z"))
+    private boolean tavernJuice$mergeContainerJuice(LivingEntity user, ItemStack container, IFluidHandler target,
+                                                    int amount, Operation<Boolean> original) {
+        if (target instanceof FluidTank tank
+                && (container.getItem() instanceof BucketItem || container.getItem() instanceof BottleBlockItem)) {
+            target = new BarrelJuiceTank(tank);
+        }
+        return original.call(user, container, target, amount);
     }
 
     @WrapOperation(method = "lambda$tick$0", at = @At(value = "INVOKE",
