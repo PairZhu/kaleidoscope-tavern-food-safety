@@ -15,6 +15,7 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
@@ -290,8 +291,11 @@ public final class FoodSafetyScripts {
     }
 
     private static boolean isSupportedDrink(ItemStack item) {
-        return item.getItem() instanceof JuiceBucketItem || item.getItem() instanceof DrinkBlockItem
-                || item.getItem() instanceof CocktailBlockItem;
+        return isSupportedDrink(item.getItem());
+    }
+
+    static boolean isSupportedDrink(Item item) {
+        return item instanceof JuiceBucketItem || item instanceof DrinkBlockItem || item instanceof CocktailBlockItem;
     }
 
     private static boolean matchesMaker(String makerId, Shares.Maker maker) {

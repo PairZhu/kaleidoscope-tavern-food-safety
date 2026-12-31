@@ -44,6 +44,8 @@ When Create is installed, machine taps use the active Create filling recipes tha
 
 With Create installed, a Mechanical Mixer can also blend two batches already in its Basin. Each cycle takes 250 mB from each input tank and produces 500 mB. The fluid and all other components must match, and the maker records must differ. One batch can be unsigned. The output keeps the other components and combines maker shares by volume. Existing Create recipes take priority. In JEI, look in **Mixing** for examples using the four Tavern grape juices. Hover over each slot to see its example shares.
 
+The Mechanical Mixer can also remove maker records from a signed drink item. Add charcoal and a signed juice bucket, bottled drink, or cocktail to the Basin. Each cycle returns one drink with its other components intact. The charcoal stays in the Basin for reuse. Examples are listed under **Mixing** in JEI.
+
 ## Brewing and cocktails
 
 Tavern's brewing barrel needs **4,000 mB**. When pouring grape juice from a bucket or bottle, batches combine if the fluid and all components other than makers match. The barrel weights each maker's share by the amount it accepts, including unsigned juice. Pumps, pipes, and machine taps can fill an empty barrel or top it up with juice whose components match exactly, including makers. Close the lid to brew. Tavern's built-in grape juice recipes carry makers into the finished wine, including wine bottled at a tap.

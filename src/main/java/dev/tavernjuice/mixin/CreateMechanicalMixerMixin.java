@@ -1,6 +1,7 @@
 package dev.tavernjuice.mixin;
 
 import com.simibubi.create.content.processing.basin.BasinBlockEntity;
+import dev.tavernjuice.compat.CreateDrinkFilteringRecipe;
 import dev.tavernjuice.compat.CreateMakerMixingRecipe;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -23,6 +24,11 @@ abstract class CreateMechanicalMixerMixin {
         var level = mixer.getLevel();
         if (level != null && !level.isClientSide
                 && level.getBlockEntity(mixer.getBlockPos().below(2)) instanceof BasinBlockEntity basin) {
+            var filtering = CreateDrinkFilteringRecipe.find(basin);
+            if (filtering != null) {
+                callback.setReturnValue(List.of(filtering));
+                return;
+            }
             var recipe = CreateMakerMixingRecipe.find(basin);
             if (recipe != null) callback.setReturnValue(List.of(recipe));
         }
