@@ -1,6 +1,7 @@
 package dev.tavernjuice.gametest;
 
 import com.github.ysbbbbbb.kaleidoscopetavern.block.brew.TapBlock;
+import com.github.ysbbbbbb.kaleidoscopetavern.block.brew.BarrelBlock;
 import com.github.ysbbbbbb.kaleidoscopetavern.blockentity.brew.BarrelBlockEntity;
 import com.github.ysbbbbbb.kaleidoscopetavern.blockentity.brew.DrinkBlockEntity;
 import com.github.ysbbbbbb.kaleidoscopetavern.blockentity.brew.PressingTubBlockEntity;
@@ -45,6 +46,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.neoforged.fml.ModList;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
@@ -768,8 +770,11 @@ public final class JuiceGameTests {
         assertParts(test, tub.getFluid().getFluid(), List.of(750_000, 250_000));
         test.assertValueEqual(output.getFluidInTank(0).getAmount(), 1500, "tap only drains the transferred juice");
 
-        test.setBlock(below, ModBlocks.BARREL.get());
-        BarrelBlockEntity barrel = test.getBlockEntity(below);
+        BlockPos barrelOrigin = below.below();
+        var barrelState = ModBlocks.BARREL.get().defaultBlockState().setValue(BarrelBlock.INDEX, 4);
+        test.setBlock(barrelOrigin, barrelState.setValue(BarrelBlock.LAYER, AttachFace.FLOOR));
+        test.setBlock(below, barrelState.setValue(BarrelBlock.LAYER, AttachFace.WALL));
+        BarrelBlockEntity barrel = test.getBlockEntity(barrelOrigin);
         barrel.setOpen(false);
         tap.onEndExtract(level, test.absolutePos(tapPos), tapState, machineState, test.getBlockState(below));
         test.assertTrue(barrel.getFluid().isEmpty(), "closed barrel rejects juice");

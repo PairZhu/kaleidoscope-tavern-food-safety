@@ -5,8 +5,8 @@ import com.github.ysbbbbbb.kaleidoscopetavern.block.brew.TapBlock;
 import com.github.ysbbbbbb.kaleidoscopetavern.game.tap.impl.LavaCauldronTapBehavior;
 import com.github.ysbbbbbb.kaleidoscopetavern.game.tap.impl.WaterCauldronTapBehavior;
 import com.github.ysbbbbbb.kaleidoscopetavern.init.ModBlocks;
+import com.github.ysbbbbbb.kaleidoscopetavern.block.brew.BarrelBlock;
 import com.github.ysbbbbbb.kaleidoscopetavern.block.brew.BottleBlock;
-import com.github.ysbbbbbb.kaleidoscopetavern.blockentity.brew.BarrelBlockEntity;
 import com.github.ysbbbbbb.kaleidoscopetavern.blockentity.brew.DrinkBlockEntity;
 import com.github.ysbbbbbb.kaleidoscopetavern.blockentity.brew.PressingTubBlockEntity;
 import com.github.ysbbbbbb.kaleidoscopetavern.init.ModParticles;
@@ -129,8 +129,10 @@ public final class FluidMachineTapBehavior implements ITapBehavior {
     }
 
     private static int fillJuiceDestination(Level level, BlockPos pos, FluidStack juice, IFluidHandler.FluidAction action) {
-        if (level.getBlockEntity(pos) instanceof BarrelBlockEntity barrel) {
-            if (!barrel.isOpen() || barrel.isBrewing()) return 0;
+        BlockState state = level.getBlockState(pos);
+        if (state.getBlock() instanceof BarrelBlock) {
+            var barrel = BarrelBlock.getBarrelEntity(level, pos, state);
+            if (barrel == null || !barrel.isOpen() || barrel.isBrewing()) return 0;
             var ingredients = barrel.getIngredient();
             for (int slot = 0; slot < ingredients.getSlots(); slot++) {
                 if (!ingredients.getStackInSlot(slot).isEmpty()) return 0;
