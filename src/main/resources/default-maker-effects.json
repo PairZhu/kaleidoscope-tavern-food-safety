@@ -1,28 +1,4 @@
 {
-  "tavern_juice_provenance:cod_wine": {
-    "drinks": ["#tavern_juice_provenance:alcoholic_drinks"],
-    "maker": "minecraft:cod",
-    "minimumShare": 0,
-    "effect": "minecraft:water_breathing",
-    "ticks": 1200,
-    "amplifier": 0
-  },
-  "tavern_juice_provenance:salmon_wine": {
-    "drinks": ["#tavern_juice_provenance:alcoholic_drinks"],
-    "maker": "minecraft:salmon",
-    "minimumShare": 0,
-    "effect": "minecraft:water_breathing",
-    "ticks": 1200,
-    "amplifier": 0
-  },
-  "tavern_juice_provenance:tropical_fish_wine": {
-    "drinks": ["#tavern_juice_provenance:alcoholic_drinks"],
-    "maker": "minecraft:tropical_fish",
-    "minimumShare": 0,
-    "effect": "minecraft:water_breathing",
-    "ticks": 1200,
-    "amplifier": 0
-  },
   "tavern_juice_provenance:pufferfish_wine": {
     "drinks": ["#tavern_juice_provenance:alcoholic_drinks"],
     "maker": "minecraft:pufferfish",
