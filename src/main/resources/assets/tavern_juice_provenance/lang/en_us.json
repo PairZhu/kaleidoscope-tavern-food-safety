@@ -19,5 +19,7 @@
   "jei.tavern_juice_provenance.default_batch": "Default mixing unit",
   "jei.tavern_juice_provenance.filter_example": "Example transfer",
   "jei.tavern_juice_provenance.maker_effect_title": "Barefoot Treading",
-  "jei.tavern_juice_provenance.maker_effect_threshold": "≥ %s%%"
+  "jei.tavern_juice_provenance.maker_effect_threshold": "≥ %s%%",
+  "jei.tavern_juice_provenance.maker_effect_all_drinks": "All drinks",
+  "tag.item.tavern_juice_provenance.alcoholic_drinks": "Alcoholic drinks"
 }

@@ -74,8 +74,8 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
     private static final ResourceLocation MAID_INFO = MAID_TYPE.withPath("maid_info");
     private static final Logger LOGGER = LogUtils.getLogger();
     private static IJeiRuntime runtime;
-    private static final Map<MakerEffect, List<MakerEffectExample>> registeredMakerEffects = new HashMap<>();
-    private static Set<MakerEffect> shownMakerEffects = Set.of();
+    private static final Map<MakerEffectPreview, MakerEffectExample> registeredMakerEffects = new HashMap<>();
+    private static Set<MakerEffectPreview> shownMakerEffects = Set.of();
     private static long makerEffectRevision;
 
     @Override
@@ -98,12 +98,12 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
         registration.addRecipes(MIXER, examples);
         registration.addRecipes(FILTER, examples);
         registeredMakerEffects.clear();
-        shownMakerEffects = currentMakerEffects();
+        shownMakerEffects = currentMakerEffectPreviews();
         List<MakerEffectExample> makerEffects = new ArrayList<>();
-        for (MakerEffect rule : shownMakerEffects) {
-            List<MakerEffectExample> examplesForRule = makerEffectExamples(rule);
-            registeredMakerEffects.put(rule, examplesForRule);
-            makerEffects.addAll(examplesForRule);
+        for (MakerEffectPreview preview : shownMakerEffects) {
+            MakerEffectExample example = makerEffectExample(preview);
+            registeredMakerEffects.put(preview, example);
+            makerEffects.add(example);
         }
         registration.addRecipes(MAKER_EFFECT, makerEffects);
         if (ModList.get().isLoaded("create")) CreateMakerMixingJei.register(registration);
@@ -124,37 +124,31 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
         FoodSafetyScripts.API.setMakerEffectListener(() -> {});
     }
 
-    private static Set<MakerEffect> currentMakerEffects() {
-        return new LinkedHashSet<>(FoodSafetyScripts.API.makerEffectsForJei());
+    private static Set<MakerEffectPreview> currentMakerEffectPreviews() {
+        List<Item> supported = BuiltInRegistries.ITEM.stream().filter(FoodSafetyScripts::isSupportedDrink).toList();
+        Set<MakerEffectPreview> previews = new LinkedHashSet<>();
+        for (MakerEffect rule : FoodSafetyScripts.API.makerEffectsForJei()) {
+            List<Item> drinks = supported.stream().filter(rule::matchesDrink).toList();
+            if (!drinks.isEmpty()) previews.add(new MakerEffectPreview(rule, drinks));
+        }
+        return previews;
     }
 
-    private static List<MakerEffectExample> makerEffectExamples(MakerEffect rule) {
-        List<GrapeJuice> varieties = List.of(
-                new GrapeJuice(ModItems.GRAPE.get(), ModItems.GRAPE_BUCKET.get()),
-                new GrapeJuice(ModItems.ICE_GRAPE.get(), ModItems.ICE_GRAPE_BUCKET.get()),
-                new GrapeJuice(ModItems.GOLD_GRAPE.get(), ModItems.GOLD_GRAPE_BUCKET.get()),
-                new GrapeJuice(ModItems.GREEN_GRAPE.get(), ModItems.GREEN_GRAPE_BUCKET.get()));
-        List<MakerEffectExample> examples = new ArrayList<>();
+
+    private static MakerEffectExample makerEffectExample(MakerEffectPreview preview) {
+        MakerEffect rule = preview.rule();
         UUID makerUuid = rule.makerUuid();
         ResourceLocation typeId = rule.isMaidRule() ? MAID_TYPE
                 : makerUuid == null ? ResourceLocation.parse(rule.makerId()) : EntityType.getKey(EntityType.PLAYER);
         EntityType<?> makerType = BuiltInRegistries.ENTITY_TYPE.getOptional(typeId).orElse(null);
-        List<Item> drinks = rule.drinkItemIds().isEmpty() ? List.of()
-                : BuiltInRegistries.ITEM.stream().filter(rule::matchesDrink).toList();
-        List<GrapeJuice> juices = varieties.stream()
-                .filter(variety -> rule.drinkItemIds().isEmpty() || drinks.contains(variety.bucket())).toList();
-        if (!juices.isEmpty()) {
-            examples.add(new MakerEffectExample(makerType, makerUuid,
-                    juices.stream().map(juice -> new ItemStack(juice.grape())).toList(),
-                    juices.stream().map(juice -> new ItemStack(juice.bucket())).toList(), rule));
-        }
-        for (Item drink : drinks) {
-            if (juices.stream().noneMatch(juice -> juice.bucket() == drink)) {
-                examples.add(new MakerEffectExample(makerType, makerUuid, List.of(),
-                        List.of(new ItemStack(drink)), rule));
-            }
-        }
-        return List.copyOf(examples);
+        Map<Item, Item> grapes = Map.of(ModItems.GRAPE_BUCKET.get(), ModItems.GRAPE.get(),
+                ModItems.ICE_GRAPE_BUCKET.get(), ModItems.ICE_GRAPE.get(),
+                ModItems.GOLD_GRAPE_BUCKET.get(), ModItems.GOLD_GRAPE.get(),
+                ModItems.GREEN_GRAPE_BUCKET.get(), ModItems.GREEN_GRAPE.get());
+        List<ItemStack> inputs = preview.drinks().stream().allMatch(grapes::containsKey)
+                ? preview.drinks().stream().map(grapes::get).map(ItemStack::new).toList() : List.of();
+        List<ItemStack> outputs = preview.drinks().stream().map(ItemStack::new).toList();
+        return new MakerEffectExample(makerType, makerUuid, inputs, outputs, rule);
     }
 
     private static void refreshMakerEffects() {
@@ -164,24 +158,26 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
 
     private static void applyMakerEffectRefresh() {
         if (runtime == null) return;
-        Set<MakerEffect> current = currentMakerEffects();
+        Set<MakerEffectPreview> current = currentMakerEffectPreviews();
         if (current.equals(shownMakerEffects)) return;
 
         var manager = runtime.getRecipeManager();
-        for (MakerEffect rule : shownMakerEffects) {
-            if (!current.contains(rule)) manager.hideRecipes(MAKER_EFFECT, registeredMakerEffects.get(rule));
+        for (MakerEffectPreview preview : shownMakerEffects) {
+            if (!current.contains(preview)) {
+                manager.hideRecipes(MAKER_EFFECT, List.of(registeredMakerEffects.get(preview)));
+            }
         }
         List<MakerEffectExample> added = new ArrayList<>();
         List<MakerEffectExample> restored = new ArrayList<>();
-        for (MakerEffect rule : current) {
-            if (shownMakerEffects.contains(rule)) continue;
-            List<MakerEffectExample> known = registeredMakerEffects.get(rule);
+        for (MakerEffectPreview preview : current) {
+            if (shownMakerEffects.contains(preview)) continue;
+            MakerEffectExample known = registeredMakerEffects.get(preview);
             if (known != null) {
-                restored.addAll(known);
+                restored.add(known);
             } else {
-                List<MakerEffectExample> examples = makerEffectExamples(rule);
-                registeredMakerEffects.put(rule, examples);
-                added.addAll(examples);
+                MakerEffectExample example = makerEffectExample(preview);
+                registeredMakerEffects.put(preview, example);
+                added.add(example);
             }
         }
         if (!added.isEmpty()) manager.addRecipes(MAKER_EFFECT, added);
@@ -207,10 +203,10 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
 
     private record Example(Fluid fluid) {}
 
-    private record GrapeJuice(Item grape, Item bucket) {}
+    private record MakerEffectPreview(MakerEffect rule, List<Item> drinks) {}
 
     private record MakerEffectExample(EntityType<?> makerType, UUID makerUuid, List<ItemStack> grapes,
-                                      List<ItemStack> drinks, FoodSafetyScripts.MakerEffect rule) {}
+                                      List<ItemStack> drinks, MakerEffect rule) {}
 
     private static final class PlayerPreview extends RemotePlayer {
         private final PlayerAppearance fallback;
@@ -293,6 +289,11 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
                     .addItemStack(new ItemStack(ModBlocks.PRESSING_TUB.get()));
             var output = builder.addOutputSlot(OUTPUT_CENTER - 8, SLOT_Y).setOutputSlotBackground()
                     .addItemStacks(recipe.drinks());
+            var tags = recipe.rule().drinkItemIds().stream().filter(selector -> selector.startsWith("#")).toList();
+            if (!tags.isEmpty()) {
+                output.addRichTooltipCallback((slot, tooltip) ->
+                        tags.forEach(tag -> tooltip.add(Component.literal(tag))));
+            }
             if (hasGrapes) {
                 var grapes = builder.addInputSlot(INPUT_CENTER - 13 - 8, SLOT_Y).setStandardSlotBackground()
                         .addItemStacks(recipe.grapes());
@@ -306,6 +307,15 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
             var rule = recipe.rule();
             LivingEntity maker = preview(recipe);
             if (maker != null) drawMaker(graphics, maker);
+            var selectors = rule.drinkItemIds();
+            if (selectors.isEmpty() || selectors.contains("*:*")) {
+                drawLabel(graphics, Component.translatable(TEXT + "maker_effect_all_drinks"), OUTPUT_CENTER, 10, 64);
+            } else if (selectors.size() == 1 && selectors.getFirst().startsWith("#")) {
+                var tag = ResourceLocation.parse(selectors.getFirst().substring(1));
+                Component tagName = Component.translatableWithFallback(tag.toLanguageKey("tag.item"),
+                        "#" + tag.getPath());
+                drawLabel(graphics, tagName, OUTPUT_CENTER, 10, 64);
+            }
             Component makerName = makerName(recipe, maker);
             int thresholdY = drawLabel(graphics, makerName, INPUT_CENTER, LABEL_Y, 66);
             if (rule.minimumShare() > 0) {

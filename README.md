@@ -102,7 +102,7 @@ Use the player's UUID as recorded by the server, including the offline-mode UUID
 
 Invalid entries are skipped with a warning in the server log. If the file cannot be read or parsed as a JSON object, the server uses an empty list and logs the error.
 
-The server loads the configured list before running `server_scripts`. Scripts can change the active list in memory, and the server syncs it to JEI's Barefoot Treading category. Reloading server scripts restores the configured list from disk before running the scripts again. See the [KubeJS API guide](docs/kubejs.md) for runtime rule edits, machine recipes, and drink callbacks.
+The server loads the configured list before running `server_scripts`. Scripts can change the active list in memory, and the server syncs it to JEI's Barefoot Treading category. Each rule with matching drinks has one recipe entry. Its output slot cycles through the matching drinks and shows configured item tags on hover. Reloading server scripts restores the configured list from disk before running the scripts again. See the [KubeJS API guide](docs/kubejs.md) for runtime rule edits, machine recipes, and drink callbacks.
 
 ## Building from source
 

@@ -272,6 +272,10 @@ public final class FoodSafetyScripts {
 
     public void setMakerEffectPreview(List<MakerEffect> effects) {
         makerEffectPreview = List.copyOf(effects);
+        refreshMakerEffectPreview();
+    }
+
+    void refreshMakerEffectPreview() {
         makerEffectListener.run();
     }
 

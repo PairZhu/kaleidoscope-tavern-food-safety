@@ -19,5 +19,7 @@
   "jei.tavern_juice_provenance.default_batch": "默认混合单位",
   "jei.tavern_juice_provenance.filter_example": "过滤量示例",
   "jei.tavern_juice_provenance.maker_effect_title": "赤足踩踏",
-  "jei.tavern_juice_provenance.maker_effect_threshold": "≥ %s%%"
+  "jei.tavern_juice_provenance.maker_effect_threshold": "≥ %s%%",
+  "jei.tavern_juice_provenance.maker_effect_all_drinks": "全部饮品",
+  "tag.item.tavern_juice_provenance.alcoholic_drinks": "酒类"
 }
