@@ -2,6 +2,8 @@
 
 English · [简体中文](README.zh-CN.md)
 
+<p align="center"><img src="src/main/resources/food_safety_logo.png" alt="Wine Fox recording makers while stomping grapes" width="256"></p>
+
 Food Safety is a NeoForge add-on for Kaleidoscope Tavern. It records who made your grape juice, carries those shares into wine and cocktails, and adds two blocks for managing juice batches.
 
 ## Installation

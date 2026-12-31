@@ -19,6 +19,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer;
 import net.minecraft.world.level.block.Block;
@@ -78,10 +79,12 @@ public final class TavernJuice {
     public static final Supplier<RecipeSerializer<MakerListRecipe>> MAKER_LIST = RECIPES.register(
             "maker_list", () -> new SimpleCraftingRecipeSerializer<>(MakerListRecipe::new));
 
+    private static final Supplier<Item> TAB_ICON = ITEMS.registerSimpleItem("food_safety_icon");
+
     private static final Supplier<CreativeModeTab> TAB = TABS.register("food_safety",
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.tavern_juice_provenance.food_safety"))
-                    .icon(() -> new ItemStack(MIXER.get()))
+                    .icon(() -> new ItemStack(TAB_ICON.get()))
                     .displayItems((parameters, output) -> {
                         output.accept(MIXER.get());
                         output.accept(FILTER.get());

@@ -2,6 +2,8 @@
 
 [English](README.md) · 简体中文
 
+<p align="center"><img src="src/main/resources/food_safety_logo.png" alt="酒狐在果盆中踩葡萄并记录制作者名单" width="256"></p>
+
 食品安全是森罗酒馆的 NeoForge 附属模组。它会记录葡萄汁的制作者，把各自的份额传给葡萄酒和鸡尾酒，并提供两个管理果汁批次的方块。
 
 ## 安装

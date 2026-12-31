@@ -1,4 +1,5 @@
 {
+  "item.tavern_juice_provenance.food_safety_icon": "食品安全图标",
   "itemGroup.tavern_juice_provenance.food_safety": "森罗酒馆：食品安全",
   "block.tavern_juice_provenance.juice_mixer": "果汁混合器",
   "block.tavern_juice_provenance.juice_filter": "果汁过滤器",
