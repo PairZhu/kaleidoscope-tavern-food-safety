@@ -7,7 +7,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
@@ -24,6 +26,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.fluids.FluidUtil;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 
 public final class FluidMachineBlock extends BaseEntityBlock {
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -88,12 +91,19 @@ public final class FluidMachineBlock extends BaseEntityBlock {
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                                 Player player, InteractionHand hand, BlockHitResult hit) {
+        Direction side = hit.getDirection();
+        boolean bucket = stack.is(Items.BUCKET) || stack.getItem() instanceof BucketItem;
+        if (bucket && side != Direction.UP) return ItemInteractionResult.FAIL;
+        if (side == state.getValue(FACING)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         if (FluidUtil.getFluidHandler(stack.copyWithCount(1)).isEmpty()
                 || !(level.getBlockEntity(pos) instanceof FluidMachineBlockEntity machine)) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         if (level.isClientSide) return ItemInteractionResult.SUCCESS;
-        return FluidUtil.interactWithFluidHandler(player, hand, machine.handler(hit.getDirection()))
-                ? ItemInteractionResult.CONSUME : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        IFluidHandler handler = stack.is(Items.BUCKET) ? machine.bucketInput() : machine.handler(side);
+        if (handler != null && FluidUtil.interactWithFluidHandler(player, hand, handler)) {
+            return ItemInteractionResult.CONSUME;
+        }
+        return bucket ? ItemInteractionResult.FAIL : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 }

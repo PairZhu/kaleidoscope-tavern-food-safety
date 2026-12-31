@@ -54,6 +54,14 @@ public final class FluidMachineBlockEntity extends BlockEntity {
         return side == getBlockState().getValue(FluidMachineBlock.FACING) ? outputHandler : inputHandler;
     }
 
+    @Nullable
+    IFluidHandler bucketInput() {
+        for (FluidTank input : inputs) {
+            if (input.getFluidAmount() >= BUCKET) return input;
+        }
+        return null;
+    }
+
     public void process() {
         if (processing || (level != null && level.isClientSide)) return;
         processing = true;

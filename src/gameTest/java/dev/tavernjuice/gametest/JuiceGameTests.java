@@ -709,14 +709,68 @@ public final class JuiceGameTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, bucket);
         var pos = test.absolutePos(MACHINE);
         test.getBlockState(MACHINE).useItemOn(bucket, test.getLevel(), player, InteractionHand.MAIN_HAND,
-                new BlockHitResult(Vec3.atCenterOf(pos), Direction.SOUTH, pos, false));
+                new BlockHitResult(Vec3.atCenterOf(pos), Direction.NORTH, pos, false));
+        test.assertTrue(player.getMainHandItem().is(ModItems.GRAPE_BUCKET.get()), "front rejects a full bucket");
+        test.getBlockState(MACHINE).useItemOn(bucket, test.getLevel(), player, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
         test.assertTrue(player.getMainHandItem().is(Items.BUCKET), "filter takes a bucket of unsigned juice");
         FluidMachineBlockEntity filter = test.getBlockEntity(MACHINE);
+        var emptyBucket = player.getMainHandItem();
+        test.getBlockState(MACHINE).useItemOn(emptyBucket, test.getLevel(), player, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+        test.assertTrue(player.getMainHandItem().is(ModItems.GRAPE_BUCKET.get()), "filter returns input through the top");
+        var returnedBucket = player.getMainHandItem();
+        test.getBlockState(MACHINE).useItemOn(returnedBucket, test.getLevel(), player, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
         test.succeedWhen(() -> {
             var output = filter.handler(Direction.NORTH).getFluidInTank(0);
             test.assertValueEqual(output.getAmount(), 1000, "unsigned juice reaches the output");
             test.assertTrue(JuiceData.makers(output) == null, "filtered juice has no makers");
+            test.getBlockState(MACHINE).useItemOn(player.getMainHandItem(), test.getLevel(), player,
+                    InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(pos), Direction.NORTH, pos, false));
+            test.assertTrue(player.getMainHandItem().is(Items.BUCKET)
+                    && filter.handler(Direction.NORTH).getFluidInTank(0).getAmount() == 1000,
+                    "front rejects drawing the processed juice by bucket");
         });
+    }
+
+    @GameTest(template = "test_empty")
+    public static void machineTapJuiceDestinations(GameTestHelper test) {
+        BlockPos machinePos = new BlockPos(3, 3, 4);
+        BlockPos tapPos = machinePos.north();
+        BlockPos below = tapPos.below();
+        test.setBlock(machinePos, TavernJuice.MIXER.get());
+        test.setBlock(tapPos, ModBlocks.TAP.get().defaultBlockState().setValue(TapBlock.FACING, Direction.NORTH));
+        test.setBlock(below, ModBlocks.PRESSING_TUB.get());
+        FluidMachineBlockEntity mixer = test.getBlockEntity(machinePos);
+        var input = mixer.handler(Direction.UP);
+        var output = mixer.handler(Direction.NORTH);
+        input.fill(juice(1000, FIRST), EXECUTE);
+        input.fill(juice(1000, SECOND), EXECUTE);
+        mixer.process();
+
+        PressingTubBlockEntity tub = test.getBlockEntity(below);
+        tub.getFluid().fill(juice(500, FIRST), EXECUTE);
+        var level = test.getLevel();
+        var tapState = test.getBlockState(tapPos);
+        var machineState = test.getBlockState(machinePos);
+        var tap = new dev.tavernjuice.block.FluidMachineTapBehavior();
+        tap.onEndExtract(level, test.absolutePos(tapPos), tapState, machineState, test.getBlockState(below));
+        test.assertValueEqual(tub.getFluidAmount(), 1000, "tap only fills the remaining space in the tub");
+        assertParts(test, tub.getFluid().getFluid(), List.of(750_000, 250_000));
+        test.assertValueEqual(output.getFluidInTank(0).getAmount(), 1500, "tap only drains the transferred juice");
+
+        test.setBlock(below, ModBlocks.BARREL.get());
+        BarrelBlockEntity barrel = test.getBlockEntity(below);
+        barrel.setOpen(false);
+        tap.onEndExtract(level, test.absolutePos(tapPos), tapState, machineState, test.getBlockState(below));
+        test.assertTrue(barrel.getFluid().isEmpty(), "closed barrel rejects juice");
+        barrel.setOpen(true);
+        tap.onEndExtract(level, test.absolutePos(tapPos), tapState, machineState, test.getBlockState(below));
+        test.assertValueEqual(barrel.getFluid().getFluidAmount(), 1000, "tap fills an open barrel");
+        assertParts(test, barrel.getFluid().getFluid(), List.of(500_000, 500_000));
+        test.assertValueEqual(output.getFluidInTank(0).getAmount(), 500, "tap transfers at most one bucket");
+        test.succeed();
     }
 
     @GameTest(template = "test_empty", timeoutTicks = 100)

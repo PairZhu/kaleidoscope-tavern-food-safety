@@ -6,9 +6,12 @@ import com.github.ysbbbbbb.kaleidoscopetavern.game.tap.impl.LavaCauldronTapBehav
 import com.github.ysbbbbbb.kaleidoscopetavern.game.tap.impl.WaterCauldronTapBehavior;
 import com.github.ysbbbbbb.kaleidoscopetavern.init.ModBlocks;
 import com.github.ysbbbbbb.kaleidoscopetavern.block.brew.BottleBlock;
+import com.github.ysbbbbbb.kaleidoscopetavern.blockentity.brew.BarrelBlockEntity;
 import com.github.ysbbbbbb.kaleidoscopetavern.blockentity.brew.DrinkBlockEntity;
+import com.github.ysbbbbbb.kaleidoscopetavern.blockentity.brew.PressingTubBlockEntity;
 import com.github.ysbbbbbb.kaleidoscopetavern.init.ModParticles;
 import com.github.ysbbbbbb.kaleidoscopetavern.item.DrinkBlockItem;
+import dev.tavernjuice.JuiceData;
 import dev.tavernjuice.compat.CreateBottleFilling;
 import net.neoforged.fml.ModList;
 import net.minecraft.core.BlockPos;
@@ -42,7 +45,7 @@ public final class FluidMachineTapBehavior implements ITapBehavior {
                                           BlockState sourceState, BlockState destinationState) {
         Extraction extraction = findExtraction(level, player, tapPos, tapState, sourceState, destinationState);
         if (extraction == null) return null;
-        if (!extraction.bottle().isEmpty()) return ModParticles.WATER_TAP_DRIP.get();
+        if (extraction.juiceDestination() || !extraction.bottle().isEmpty()) return ModParticles.WATER_TAP_DRIP.get();
         return extraction.behavior().onStartExtract(level, player, tapPos, tapState, sourceState, destinationState);
     }
 
@@ -54,6 +57,14 @@ public final class FluidMachineTapBehavior implements ITapBehavior {
         if (extraction == null) return;
 
         BlockPos below = tapPos.below();
+        if (extraction.juiceDestination()) {
+            int accepted = fillJuiceDestination(level, below, extraction.fluid(), IFluidHandler.FluidAction.EXECUTE);
+            if (accepted > 0) {
+                extraction.source().drain(extraction.fluid().copyWithAmount(accepted), IFluidHandler.FluidAction.EXECUTE);
+                ITapBehavior.sendParticles(level, tapPos);
+            }
+            return;
+        }
         if (!extraction.bottle().isEmpty()) {
             ItemStack bottle = extraction.bottle();
             var filledState = ((DrinkBlockItem) bottle.getItem()).getBlock().defaultBlockState()
@@ -88,11 +99,18 @@ public final class FluidMachineTapBehavior implements ITapBehavior {
         }
 
         IFluidHandler source = machine.handler(side);
+        FluidStack juice = source.drain(FluidType.BUCKET_VOLUME, IFluidHandler.FluidAction.SIMULATE);
+        if (JuiceData.isGrapeJuice(juice)) {
+            int accepted = fillJuiceDestination(level, tapPos.below(), juice, IFluidHandler.FluidAction.SIMULATE);
+            if (accepted > 0) {
+                return new Extraction(source, juice.copyWithAmount(accepted), null, ItemStack.EMPTY, true);
+            }
+        }
         boolean emptyBottle = destinationState.is(ModBlocks.EMPTY_BOTTLE.get());
         if (emptyBottle && ModList.get().isLoaded("create")) {
             var filling = CreateBottleFilling.find(level, source.getFluidInTank(0));
             if (filling != null) {
-                return new Extraction(source, filling.fluid(), null, filling.bottle());
+                return new Extraction(source, filling.fluid(), null, filling.bottle(), false);
             }
         }
         int amount = emptyBottle ? BOTTLE_VOLUME : FluidType.BUCKET_VOLUME;
@@ -107,8 +125,34 @@ public final class FluidMachineTapBehavior implements ITapBehavior {
             return null;
         }
         return behavior.isMatch(level, player, tapPos, tapState, sourceState, destinationState)
-                ? new Extraction(source, fluid, behavior, ItemStack.EMPTY) : null;
+                ? new Extraction(source, fluid, behavior, ItemStack.EMPTY, false) : null;
     }
 
-    private record Extraction(IFluidHandler source, FluidStack fluid, ITapBehavior behavior, ItemStack bottle) {}
+    private static int fillJuiceDestination(Level level, BlockPos pos, FluidStack juice, IFluidHandler.FluidAction action) {
+        if (level.getBlockEntity(pos) instanceof BarrelBlockEntity barrel) {
+            if (!barrel.isOpen() || barrel.isBrewing()) return 0;
+            var ingredients = barrel.getIngredient();
+            for (int slot = 0; slot < ingredients.getSlots(); slot++) {
+                if (!ingredients.getStackInSlot(slot).isEmpty()) return 0;
+            }
+            int accepted = barrel.getFluid().fill(juice, action);
+            if (accepted > 0 && action.execute()) barrel.refresh();
+            return accepted;
+        }
+        if (level.getBlockEntity(pos) instanceof PressingTubBlockEntity tub) {
+            var tank = tub.getFluid();
+            FluidStack stored = tank.getFluid();
+            if (!stored.isEmpty() && !JuiceData.canMix(stored, juice)) return 0;
+            int accepted = Math.min(tank.getSpace(), juice.getAmount());
+            if (accepted > 0 && action.execute()) {
+                tank.setFluid(JuiceData.mix(stored, juice.copyWithAmount(accepted)));
+                tub.refresh();
+            }
+            return accepted;
+        }
+        return 0;
+    }
+
+    private record Extraction(IFluidHandler source, FluidStack fluid, ITapBehavior behavior, ItemStack bottle,
+                              boolean juiceDestination) {}
 }
