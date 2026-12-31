@@ -65,6 +65,8 @@ FoodSafety.onMix(batch => {
 
 `...rule` 依次填写 `drinkItemIds, makerId, minimumShare, effectId, ticks, amplifier`。查询返回的规则对象提供 `drinkItemIds()`、`makerId()`、`minimumShare()`、`effectId()`、`ticks()` 和 `amplifier()`。旧的 `makerEffect(...)` 写法仍可用，规则 ID 自动生成。需要通过脚本反复修改的规则请显式指定 ID。
 
+饮品列表和配置文件使用相同的语法，支持精确物品 ID、`*` 通配符和 `#namespace:tag` 物品标签。饮品命中任意一项即可匹配规则。查询接口返回选择器字符串。
+
 以下示例在第一次手持紫水晶碎片对空右键时新增规则，再次右键时延长效果。
 
 ```js

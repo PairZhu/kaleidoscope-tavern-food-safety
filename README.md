@@ -91,7 +91,7 @@ Each key is a unique namespaced rule ID. This example grants Jump Boost II for 3
 
 | Field | Value |
 | --- | --- |
-| `drinks` | Tavern drink item IDs. An empty array matches all supported drinks. |
+| `drinks` | A list of item IDs, `*` wildcards such as `kaleidoscope_tavern:*grape_bucket`, or item tags such as `#tavern_juice_provenance:alcoholic_drinks`. Any match among the supported drinks qualifies. An empty array or `["*"]` matches every supported drink. |
 | `maker` | An entity type ID, `minecraft:player/<UUID>` for a specific player, or `touhou_little_maid:maid/<UUID>` for a specific maid. Without a UUID suffix, those two type IDs match all players and all maids respectively. An existing bare UUID still matches that UUID regardless of type. |
 | `minimumShare` | Inclusive ratio, where `0.25` is 25%. Use `0` for any positive contribution. Concentrated cocktails can exceed `1.0`. |
 | `effect` | Registered status effect ID. |

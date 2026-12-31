@@ -65,6 +65,8 @@ Use these methods in `server_scripts` to inspect or change the active list, incl
 
 Pass `drinkItemIds, makerId, minimumShare, effectId, ticks, amplifier` in that order for `...rule`. Rule objects returned by the queries expose `drinkItemIds()`, `makerId()`, `minimumShare()`, `effectId()`, `ticks()` and `amplifier()`. The older `makerEffect(...)` shorthand still adds a rule under a generated ID. Use explicit IDs for rules your scripts will edit.
 
+The drink list accepts the same exact item IDs, `*` wildcards, and `#namespace:tag` item tags as the configuration. A rule matches when any selector matches the drink. The query methods return the selectors as strings.
+
 The following example adds a rule on the first use of an amethyst shard in the air and upgrades it on subsequent uses.
 
 ```js

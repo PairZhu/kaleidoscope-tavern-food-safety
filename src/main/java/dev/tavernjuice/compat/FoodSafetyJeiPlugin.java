@@ -139,10 +139,10 @@ public final class FoodSafetyJeiPlugin implements IModPlugin {
         ResourceLocation typeId = rule.isMaidRule() ? MAID_TYPE
                 : makerUuid == null ? ResourceLocation.parse(rule.makerId()) : EntityType.getKey(EntityType.PLAYER);
         EntityType<?> makerType = BuiltInRegistries.ENTITY_TYPE.getOptional(typeId).orElse(null);
-        List<Item> drinks = rule.drinkItemIds().stream()
-                .map(id -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(id))).toList();
+        List<Item> drinks = rule.drinkItemIds().isEmpty() ? List.of()
+                : BuiltInRegistries.ITEM.stream().filter(rule::matchesDrink).toList();
         List<GrapeJuice> juices = varieties.stream()
-                .filter(variety -> drinks.isEmpty() || drinks.contains(variety.bucket())).toList();
+                .filter(variety -> rule.drinkItemIds().isEmpty() || drinks.contains(variety.bucket())).toList();
         if (!juices.isEmpty()) {
             examples.add(new MakerEffectExample(makerType, makerUuid,
                     juices.stream().map(juice -> new ItemStack(juice.grape())).toList(),

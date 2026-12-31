@@ -9,8 +9,10 @@ import dev.tavernjuice.JuiceData;
 import dev.tavernjuice.Shares;
 import dev.tavernjuice.TavernJuice;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
@@ -29,6 +31,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 public final class FoodSafetyScripts {
     public static final FoodSafetyScripts API = new FoodSafetyScripts();
@@ -82,6 +85,12 @@ public final class FoodSafetyScripts {
             if (loadingScripts || !makerEffectsChanged) return null;
             makerEffectsChanged = false;
             return makerEffects();
+        }
+    }
+
+    void resyncMakerEffects() {
+        synchronized (makerEffectLock) {
+            makerEffectsChanged = true;
         }
     }
 
@@ -184,15 +193,9 @@ public final class FoodSafetyScripts {
 
     static MakerEffect createMakerEffect(List<String> itemIds, String makerId, double minimumShare,
                                                 String effectId, int ticks, int amplifier) {
-        List<String> drinks = itemIds.stream().map(itemId -> {
-            ResourceLocation item = ResourceLocation.parse(itemId);
-            if (BuiltInRegistries.ITEM.getOptional(item).isEmpty()) {
-                throw new IllegalArgumentException("Unknown drink item " + itemId);
-            }
-            return item.toString();
-        }).distinct().toList();
+        List<String> drinks = itemIds.stream().map(FoodSafetyScripts::normalizeDrinkSelector).distinct().toList();
         if (drinks.size() != itemIds.size()) {
-            throw new IllegalArgumentException("Drink item IDs must be unique");
+            throw new IllegalArgumentException("Drink selectors must be unique");
         }
         String maker = normalizeMakerId(makerId);
         ResourceLocation effect = ResourceLocation.parse(effectId);
@@ -203,6 +206,35 @@ public final class FoodSafetyScripts {
             throw new IllegalArgumentException("Invalid maker effect threshold or effect parameters");
         }
         return new MakerEffect(drinks, maker, minimumShare, effect.toString(), ticks, amplifier);
+    }
+
+    private static String normalizeDrinkSelector(String selector) {
+        if (selector.startsWith("#")) {
+            return "#" + ResourceLocation.parse(selector.substring(1));
+        }
+        if (selector.equals("*")) return "*:*";
+        if (selector.contains("*")) {
+            if (!selector.contains(":")) selector = "minecraft:" + selector;
+            ResourceLocation.parse(selector.replace('*', 'a'));
+            return selector;
+        }
+        ResourceLocation item = ResourceLocation.parse(selector);
+        if (BuiltInRegistries.ITEM.getOptional(item).isEmpty()) {
+            throw new IllegalArgumentException("Unknown drink item " + selector);
+        }
+        return item.toString();
+    }
+
+    private static boolean matchesDrinkSelector(String selector, Item item, ResourceLocation id) {
+        if (selector.startsWith("#")) {
+            var tag = TagKey.create(Registries.ITEM, ResourceLocation.parse(selector.substring(1)));
+            return item.builtInRegistryHolder().is(tag);
+        }
+        if (selector.contains("*")) {
+            String glob = Pattern.quote(selector).replace("*", "\\E[^:]*\\Q");
+            return id.toString().matches(glob);
+        }
+        return selector.equals(id.toString());
     }
 
     private static String normalizeMakerId(String makerId) {
@@ -228,8 +260,7 @@ public final class FoodSafetyScripts {
 
     public static List<MakerEffect> applicableMakerEffects(ItemStack item, Shares shares) {
         if (shares == null || !isSupportedDrink(item)) return List.of();
-        String drinkId = BuiltInRegistries.ITEM.getKey(item.getItem()).toString();
-        return API.makerEffects.stream().filter(rule -> rule.appliesTo(drinkId, shares)).toList();
+        return API.makerEffects.stream().filter(rule -> rule.appliesTo(item.getItem(), shares)).toList();
     }
 
     public List<MakerEffect> makerEffectsForJei() {
@@ -332,8 +363,15 @@ public final class FoodSafetyScripts {
             return makerId.contains(":") ? null : UUID.fromString(makerId);
         }
 
-        private boolean appliesTo(String drinkId, Shares shares) {
-            if (!drinkItemIds.isEmpty() && !drinkItemIds.contains(drinkId)) return false;
+        boolean matchesDrink(Item item) {
+            if (!isSupportedDrink(item)) return false;
+            if (drinkItemIds.isEmpty()) return true;
+            ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
+            return drinkItemIds.stream().anyMatch(selector -> matchesDrinkSelector(selector, item, id));
+        }
+
+        private boolean appliesTo(Item item, Shares shares) {
+            if (!matchesDrink(item)) return false;
             double share = makerShare(shares.makers(), makerId);
             return share > 0 && share >= minimumShare;
         }

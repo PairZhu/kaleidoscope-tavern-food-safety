@@ -91,7 +91,7 @@
 
 | 字段 | 取值 |
 | --- | --- |
-| `drinks` | 森罗酒馆饮品的物品 ID 数组。空数组匹配所有受支持的饮品。 |
+| `drinks` | 支持物品 ID、`*` 通配符（如 `kaleidoscope_tavern:*grape_bucket`）和物品标签（如 `#tavern_juice_provenance:alcoholic_drinks`）。受支持的饮品命中任意一项即可。空数组或 `["*"]` 匹配所有受支持的饮品。 |
 | `maker` | 实体种类 ID。用 `minecraft:player/<UUID>` 指定某位玩家，用 `touhou_little_maid:maid/<UUID>` 指定某位女仆。省略 UUID 后缀时，这两个实体类型分别匹配所有玩家和所有女仆。旧写法中的裸 UUID 仍按 UUID 匹配，适用于任意实体类型。 |
 | `minimumShare` | 制作者占比达到此值即可触发，`0.25` 表示 25%。填 `0` 时任何正占比都可触发。浓缩鸡尾酒的占比可大于 `1.0`。 |
 | `effect` | 已注册的药水效果 ID。 |

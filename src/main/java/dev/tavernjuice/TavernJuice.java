@@ -110,6 +110,7 @@ public final class TavernJuice {
         NeoForge.EVENT_BUS.addListener(FoodSafetyScripts::finishDrink);
         NeoForge.EVENT_BUS.addListener(FoodSafetyNetwork::onPlayerLogin);
         NeoForge.EVENT_BUS.addListener(FoodSafetyNetwork::onServerTick);
+        NeoForge.EVENT_BUS.addListener(FoodSafetyNetwork::onTagsUpdated);
         NeoForge.EVENT_BUS.addListener(MakerEffectConfig::onAddReloadListeners);
     }
 
