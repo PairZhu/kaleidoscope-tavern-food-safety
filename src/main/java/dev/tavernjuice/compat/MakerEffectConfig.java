@@ -38,8 +38,11 @@ public final class MakerEffectConfig {
         try {
             if (Files.notExists(path)) {
                 Files.createDirectories(path.getParent());
-                try {
-                    Files.writeString(path, "{}\n", StandardOpenOption.CREATE_NEW);
+                try (var defaults = MakerEffectConfig.class.getResourceAsStream("/default-maker-effects.json")) {
+                    if (defaults == null) throw new IOException("Missing bundled default maker effects");
+                    try (var output = Files.newOutputStream(path, StandardOpenOption.CREATE_NEW)) {
+                        defaults.transferTo(output);
+                    }
                 } catch (FileAlreadyExistsException ignored) {
                     // Read the file if it appeared while creating the default.
                 }

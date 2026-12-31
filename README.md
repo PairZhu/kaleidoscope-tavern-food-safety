@@ -72,7 +72,7 @@ Existing maker lists remain readable after lowering the limit. The next blend us
 
 ### Maker effects
 
-Edit `config/kaleidoscope-tavern-food-safety/maker-effects.json` on the server or in your single-player instance. The first world load creates an empty file (`{}`) if needed. Open a world or run `/reload` to load the file. KubeJS is optional for configured effects.
+Edit `config/kaleidoscope-tavern-food-safety/maker-effects.json` on the server or in your single-player instance. If the file is missing, the mod creates it with default rules. Open a world or run `/reload` to load the file. KubeJS is optional for configured effects.
 
 ```json
 {
